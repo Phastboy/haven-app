@@ -312,6 +312,15 @@ class HavenAuthClient(
     return if (person != null) authenticatedGet(path, expectedPersonId = person) else publicGet(path)
   }
 
+  /** Optional-auth JSON POST for public place resolution; preserves account-scoped auth. */
+  suspend fun resolveDiscoveryPlace(body: JSONObject): String {
+    val person = SessionManager.session.value.personId
+    if (person != null) return authenticatedMutation("POST", "/api/v1/places/resolve", body, expectedPersonId = person)
+    val response = request("POST", "/api/v1/places/resolve", body)
+    if (response.first != 200) throw HttpException(response.first, response.second)
+    return response.second
+  }
+
   suspend fun publicGet(path: String): String {
     val response = request("GET", path, null)
     if (response.first != 200) throw HttpException(response.first, response.second)

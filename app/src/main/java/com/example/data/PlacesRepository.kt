@@ -9,7 +9,10 @@ import org.json.JSONObject
 
 data class PlaceCandidate(
   val label: String,
-  val near: String
+  val near: String,
+  val capturedAtMillis: Long? = null,
+  val accuracyMeters: Float? = null,
+  val approximate: Boolean = false,
 )
 
 interface PlacesRepository {
@@ -19,6 +22,13 @@ interface PlacesRepository {
 class HavenPlacesRepository(
   private val auth: HavenAuthClient
 ) : PlacesRepository {
+  suspend fun resolveCurrentLocation(point: com.example.location.CapturedLocation): PlaceCandidate = withContext(Dispatchers.IO) {
+    val raw = auth.resolveDiscoveryPlace(JSONObject().put("latitude", point.latitude).put("longitude", point.longitude))
+    val place = JSONObject(raw)
+    PlaceCandidate(place.getString("label"), place.getString("near"),
+      System.currentTimeMillis(), point.accuracyMeters, point.approximate)
+  }
+
   override suspend fun searchPlaces(query: String): Result<List<PlaceCandidate>> = withContext(Dispatchers.IO) {
     try {
       val encoded = query.trim().encodeURLParameter()
