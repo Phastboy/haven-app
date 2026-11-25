@@ -1,3 +1,13 @@
+# 2026-11-25 issue #28 implementation in progress
+
+Owner explicitly authorizes one-shot device location for proximity discovery,
+reusing offer capture and backend catalogue machinery. Access only on a tap;
+reference fixed until explicit replacement/off, no background or automatic
+reacquisition. Raw fixes never become public offers or account movement records.
+Resolved provider places may enrich the shared catalogue. Source prepared on
+feat/discovery-device-location; no build/tests/device acceptance or release.
+CI-only checks pending; included in next planned release, not a separate release.
+
 # PR #51 saturation review correction — 2026-11-15
 
 Review thread PRRT_kwDOVYI7l863ef1o confirmed a capacity error was incorrectly
