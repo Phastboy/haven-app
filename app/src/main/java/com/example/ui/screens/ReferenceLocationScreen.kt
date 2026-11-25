@@ -88,8 +88,10 @@ fun ReferenceLocationScreen(
   var candidates by remember { mutableStateOf<List<PlaceCandidate>>(emptyList()) }
   var selectedCandidate by remember { mutableStateOf(currentReference) }
   var searchJob by remember { mutableStateOf<Job?>(null) }
+  var captureEpoch by remember { mutableStateOf(0) }
 
   fun performSearch(query: String) {
+    captureEpoch += 1
     searchJob?.cancel()
     if (query.trim().length < 2) {
       candidates = emptyList()
@@ -279,6 +281,25 @@ fun ReferenceLocationScreen(
         }
       }
 
+      item {
+        val expectedCaptureEpoch = captureEpoch
+        com.example.ui.components.DiscoveryLocationCapture(placesRepo, captureEpoch) { place ->
+          if (captureEpoch == expectedCaptureEpoch) {
+            searchJob?.cancel()
+            isSearching = false
+            searchError = null
+            candidates = emptyList()
+            selectedCandidate = place
+          }
+        }
+        selectedCandidate?.capturedAtMillis?.let { captured ->
+          Text("Current location · Captured " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(captured)))
+          selectedCandidate?.accuracyMeters?.let { accuracy ->
+            Text("Accuracy about ${accuracy.toInt()} m" + if (selectedCandidate?.approximate == true) " (approximate)" else "")
+          }
+        }
+      }
+
       // Selected Reference Badge
       selectedCandidate?.let { selected ->
         item {
@@ -331,7 +352,7 @@ fun ReferenceLocationScreen(
             }
 
             TextButton(
-              onClick = { selectedCandidate = null },
+              onClick = { captureEpoch += 1; selectedCandidate = null },
               modifier = Modifier.padding(start = 8.dp)
             ) {
               Text("Clear", color = HavenColors.TextSecondary, fontSize = 13.sp)
@@ -370,7 +391,7 @@ fun ReferenceLocationScreen(
               .fillMaxWidth()
               .clip(RoundedCornerShape(10.dp))
               .background(if (isCandidateSelected) HavenColors.TextPrimary else HavenColors.SurfaceContainer)
-              .clickable { selectedCandidate = candidate }
+              .clickable { captureEpoch += 1; selectedCandidate = candidate }
               .padding(14.dp)
               .testTag("place_candidate_${candidate.near}"),
             verticalAlignment = Alignment.CenterVertically,
@@ -453,6 +474,7 @@ fun ReferenceLocationScreen(
           .clip(RoundedCornerShape(8.dp))
           .background(if (selectedCandidate != null) HavenColors.TextPrimary else HavenColors.BorderDefault)
           .clickable(enabled = selectedCandidate != null) {
+            captureEpoch += 1
             selectedCandidate?.let { onApplyReference(it) }
           }
           .testTag("apply_reference_button"),
@@ -468,7 +490,7 @@ fun ReferenceLocationScreen(
       }
 
       TextButton(
-        onClick = onTurnOffProximity,
+        onClick = { captureEpoch += 1; onTurnOffProximity() },
         modifier = Modifier
           .fillMaxWidth()
           .height(40.dp)
