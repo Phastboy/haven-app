@@ -19,13 +19,14 @@ data class OfferLocationCaptureState(
 )
 
 /** One explicit capture and resolution, bounded together and isolated from stale callbacks. */
-class OfferLocationCapture(
+open class LocationCapture<T>(
   private val scope: CoroutineScope,
   private val source: DeviceLocationSource,
-  private val resolve: suspend (CapturedLocation) -> OfferPlace,
-  private val onSelected: (OfferPlace) -> Unit,
+  private val resolve: suspend (CapturedLocation) -> T,
+  private val onSelected: (T) -> Unit,
   private val timeoutMillis: Long = 20_000L,
   private val permissionTimeoutMillis: Long = 30_000L,
+  private val validate: (T) -> Boolean = { true },
 ) {
   private val mutable = MutableStateFlow(OfferLocationCaptureState())
   val state = mutable.asStateFlow()
@@ -65,7 +66,7 @@ class OfferLocationCapture(
           mutable.value = OfferLocationCaptureState(pending = true, status = "Finding the place…")
           resolve(point)
         }
-        check(place.token.isNotBlank() && place.label.isNotBlank()) { "No readable place was returned" }
+        check(validate(place)) { "No readable place was returned" }
         if (generation == request) {
           mutable.value = OfferLocationCaptureState()
           onSelected(place)
@@ -90,3 +91,14 @@ class OfferLocationCapture(
     mutable.value = OfferLocationCaptureState()
   }
 }
+
+/** Offer-specific validation over the shared one-shot acquisition controller. */
+class OfferLocationCapture(
+  scope: CoroutineScope,
+  source: DeviceLocationSource,
+  resolve: suspend (CapturedLocation) -> OfferPlace,
+  onSelected: (OfferPlace) -> Unit,
+  timeoutMillis: Long = 20_000L,
+  permissionTimeoutMillis: Long = 30_000L,
+) : LocationCapture<OfferPlace>(scope, source, resolve, onSelected, timeoutMillis,
+  permissionTimeoutMillis, { it.token.isNotBlank() && it.label.isNotBlank() })
