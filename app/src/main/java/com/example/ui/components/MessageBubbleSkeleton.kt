@@ -42,7 +42,7 @@ fun MessageBubbleSkeleton(
         .widthIn(max = 295.dp)
         .width(bubbleWidth)
         .height(bubbleHeight)
-        .shimmerBackground(
+        .placeholderBackground(
           RoundedCornerShape(
             topStart = 16.dp,
             topEnd = 16.dp,
@@ -56,7 +56,7 @@ fun MessageBubbleSkeleton(
       modifier = Modifier
         .width(56.dp)
         .height(11.dp)
-        .shimmerBackground(RoundedCornerShape(4.dp))
+        .placeholderBackground(RoundedCornerShape(4.dp))
     )
   }
 }

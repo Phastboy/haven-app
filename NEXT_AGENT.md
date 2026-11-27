@@ -1,3 +1,20 @@
+# 2026-11-27 owner-authorized monochrome commit
+
+Palette/contrast corrections and their CI guards are included in this commit.
+Static production-source and diff checks passed. Android build/unit/lint and
+owner light/dark visual checks remain pending under the CI-only instruction;
+acting maintainer reviews prerequisites on 2026-12-01 or when CI is available.
+No push or release. Earlier source-preparation notes below are historical.
+
+# 2026-11-27 monochrome enforcement — source prepared
+
+Owner requires no dormant tinted palette or gradients. Light/dark palettes are
+neutral, muted/disabled text has explicit readable pairs, gradient placeholders
+are replaced by solid shared placeholders, unused starter colours are removed,
+and floating gallery/save controls have opaque neutral surfaces. CI-only build,
+lint, theme/contrast and device checks remain pending; acting maintainer reviews
+prerequisites on 2026-12-01. No commit, push or release for this work.
+
 # 2026-11-27 local commit reconciliation
 
 Owner requested commit-journey commits. Discovery persistence and native sharing

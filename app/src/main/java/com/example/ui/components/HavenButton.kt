@@ -72,14 +72,14 @@ fun HavenPrimaryButton(
       ) {
         HavenSpinner(
           modifier = Modifier.size(20.dp),
-          color = HavenColors.TextOnDark
+          color = HavenColors.ButtonDisabledText
         )
         Text(
           text = "Sending...",
           fontFamily = InterFontFamily,
           fontWeight = FontWeight.Medium,
           fontSize = 16.sp,
-          color = HavenColors.TextOnDark
+          color = HavenColors.ButtonDisabledText
         )
       }
     } else {
@@ -115,7 +115,9 @@ fun HavenSecondaryButton(
     border = null,
     colors = ButtonDefaults.outlinedButtonColors(
       containerColor = HavenColors.Canvas,
-      contentColor = HavenColors.Primary
+      contentColor = HavenColors.Primary,
+      disabledContainerColor = HavenColors.SurfaceDisabled,
+      disabledContentColor = HavenColors.TextMuted
     ),
     contentPadding = PaddingValues(horizontal = 16.dp)
   ) {
@@ -123,8 +125,7 @@ fun HavenSecondaryButton(
       text = text,
       fontFamily = InterFontFamily,
       fontWeight = FontWeight.Medium,
-      fontSize = 16.sp,
-      color = HavenColors.Primary
+      fontSize = 16.sp
     )
   }
 }
@@ -167,7 +168,7 @@ fun HavenGoogleButton(
         painter = painterResource(id = R.drawable.ic_google_monochrome),
         contentDescription = null,
         modifier = Modifier.size(20.dp),
-        tint = Color.Unspecified
+        tint = contentColor
       )
       Text(
         text = "Continue with Google",

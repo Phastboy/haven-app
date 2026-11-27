@@ -49,7 +49,7 @@ fun HavenBackButton(
   size: Dp = if (variant == HavenBackButtonVariant.FLOATING) 40.dp else 48.dp,
   iconSize: Dp = if (variant == HavenBackButtonVariant.FLOATING) 20.dp else 24.dp,
   icon: ImageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-  backgroundColor: Color = if (variant == HavenBackButtonVariant.FLOATING) HavenColors.Canvas.copy(alpha = 0.95f) else Color.Transparent,
+  backgroundColor: Color = if (variant == HavenBackButtonVariant.FLOATING) HavenColors.Canvas else Color.Transparent,
   tint: Color = if (enabled) HavenColors.TextPrimary else HavenColors.TextMuted,
   contentDescription: String = "Navigate back",
   testTag: String = "back_button"

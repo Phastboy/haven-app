@@ -119,7 +119,7 @@ import com.example.ui.components.FeedHeaderLayout
 import com.example.ui.components.FeedActionButton
 import com.example.ui.components.FeedOfferCard
 import com.example.ui.components.OfferCardSkeleton
-import com.example.ui.components.shimmerBackground
+import com.example.ui.components.placeholderBackground
 import com.example.ui.components.FilterBottomSheet
 import com.example.ui.components.HavenBottomBarContainer
 import com.example.ui.components.HavenTopBarContainer
@@ -934,7 +934,7 @@ fun OffersScreen(
                   Modifier
                     .size(width = listOf(42, 82, 104, 90, 76)[index].dp, height = 34.dp)
                     .clip(RoundedCornerShape(17.dp))
-                    .shimmerBackground(RoundedCornerShape(17.dp))
+                    .placeholderBackground(RoundedCornerShape(17.dp))
                     .testTag(if (index == 0) "category_chip_skeleton" else "category_chip_skeleton_$index")
                 )
               }

@@ -34,13 +34,13 @@ fun ProfileIdentitySkeleton(modifier: Modifier = Modifier) {
       .testTag("profile_identity_skeleton"),
     horizontalAlignment = Alignment.CenterHorizontally
   ) {
-    Box(Modifier.size(96.dp).shimmerBackground(CircleShape))
+    Box(Modifier.size(96.dp).placeholderBackground(CircleShape))
     Spacer(Modifier.height(16.dp))
-    Box(Modifier.size(width = 176.dp, height = 24.dp).shimmerBackground(RoundedCornerShape(6.dp)))
+    Box(Modifier.size(width = 176.dp, height = 24.dp).placeholderBackground(RoundedCornerShape(6.dp)))
     Spacer(Modifier.height(12.dp))
-    Box(Modifier.fillMaxWidth(0.82f).height(14.dp).shimmerBackground(RoundedCornerShape(4.dp)))
+    Box(Modifier.fillMaxWidth(0.82f).height(14.dp).placeholderBackground(RoundedCornerShape(4.dp)))
     Spacer(Modifier.height(8.dp))
-    Box(Modifier.fillMaxWidth(0.6f).height(14.dp).shimmerBackground(RoundedCornerShape(4.dp)))
+    Box(Modifier.fillMaxWidth(0.6f).height(14.dp).placeholderBackground(RoundedCornerShape(4.dp)))
   }
 }
 
@@ -50,5 +50,5 @@ fun ProfileIdentitySkeleton(modifier: Modifier = Modifier) {
  */
 @Composable
 fun ProfileCountSkeleton(modifier: Modifier = Modifier) {
-  Box(modifier.size(width = 44.dp, height = 12.dp).shimmerBackground(RoundedCornerShape(4.dp)))
+  Box(modifier.size(width = 44.dp, height = 12.dp).placeholderBackground(RoundedCornerShape(4.dp)))
 }

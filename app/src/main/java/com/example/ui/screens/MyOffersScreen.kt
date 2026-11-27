@@ -57,7 +57,7 @@ import com.example.data.FeedOffer
 import com.example.data.PaginatedOffers
 import com.example.ui.components.HavenTopBarContainer
 import com.example.ui.components.havenBottomSafePadding
-import com.example.ui.components.shimmerBackground
+import com.example.ui.components.placeholderBackground
 import com.example.ui.model.MyOffersViewModel
 import com.example.ui.theme.HavenColors
 import com.example.ui.theme.InterFontFamily
@@ -399,7 +399,7 @@ private fun MyOfferCard(
           contentScale = ContentScale.Crop,
           modifier = Modifier.fillMaxSize(),
           loading = {
-            Box(Modifier.fillMaxSize().shimmerBackground())
+            Box(Modifier.fillMaxSize().placeholderBackground())
           },
           error = {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -524,21 +524,21 @@ private fun MyOffersLoadingSkeleton() {
               .fillMaxWidth()
               .aspectRatio(1f)
               .clip(RoundedCornerShape(12.dp))
-              .shimmerBackground()
+              .placeholderBackground()
           )
           Box(
             modifier = Modifier
               .fillMaxWidth(0.8f)
               .height(14.dp)
               .clip(RoundedCornerShape(4.dp))
-              .shimmerBackground()
+              .placeholderBackground()
           )
           Box(
             modifier = Modifier
               .fillMaxWidth(0.5f)
               .height(12.dp)
               .clip(RoundedCornerShape(4.dp))
-              .shimmerBackground()
+              .placeholderBackground()
           )
         }
       }

@@ -23,7 +23,7 @@ import com.example.ui.theme.InterFontFamily
 
 /**
  * Calm monastic alert banner matching State C:
- * #F9FAFB background, 1px #111827 border, 8px radius, 12px padding, warning alert icon.
+ * Neutral surface and foreground, 8px radius, 12px padding, warning alert icon.
  */
 @Composable
 fun HavenAlertBanner(

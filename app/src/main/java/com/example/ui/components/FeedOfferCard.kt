@@ -67,7 +67,7 @@ fun FeedOfferCard(
         contentDescription = offer.title,
         modifier = Modifier.fillMaxSize(),
         contentScale = ContentScale.Crop,
-        loading = { Box(Modifier.fillMaxSize().shimmerBackground(RoundedCornerShape(12.dp))) },
+        loading = { Box(Modifier.fillMaxSize().placeholderBackground(RoundedCornerShape(12.dp))) },
         success = { SubcomposeAsyncImageContent(Modifier.testTag("offer_image_${offer.id}")) },
         error = {
           Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

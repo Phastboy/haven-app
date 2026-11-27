@@ -50,7 +50,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -68,7 +67,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil3.compose.SubcomposeAsyncImage
 import com.example.ui.components.SaveOfferButton
 import com.example.ui.components.SaveOfferButtonDefaults
-import com.example.ui.components.shimmerBackground
+import com.example.ui.components.placeholderBackground
 import com.example.ui.model.Offer
 import com.example.data.OfferDetail
 import com.example.ui.theme.HavenColors
@@ -277,14 +276,14 @@ fun NativeOfferDetailScreen(
 private fun OfferDetailLoadingSkeleton(modifier: Modifier = Modifier) {
   Column(modifier.fillMaxSize().background(HavenColors.Canvas).verticalScroll(rememberScrollState())
     .testTag("offer_detail_loading_skeleton")) {
-    Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).shimmerBackground())
+    Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).placeholderBackground())
     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-      Box(Modifier.size(86.dp, 14.dp).shimmerBackground())
-      Box(Modifier.fillMaxWidth(.82f).height(30.dp).shimmerBackground())
-      Box(Modifier.size(120.dp, 24.dp).shimmerBackground())
-      Box(Modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(12.dp)).shimmerBackground())
-      repeat(4) { Box(Modifier.fillMaxWidth(if (it == 3) .62f else 1f).height(14.dp).shimmerBackground()) }
-      Box(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(12.dp)).shimmerBackground())
+      Box(Modifier.size(86.dp, 14.dp).placeholderBackground())
+      Box(Modifier.fillMaxWidth(.82f).height(30.dp).placeholderBackground())
+      Box(Modifier.size(120.dp, 24.dp).placeholderBackground())
+      Box(Modifier.fillMaxWidth().height(68.dp).clip(RoundedCornerShape(12.dp)).placeholderBackground())
+      repeat(4) { Box(Modifier.fillMaxWidth(if (it == 3) .62f else 1f).height(14.dp).placeholderBackground()) }
+      Box(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(12.dp)).placeholderBackground())
     }
   }
 }
@@ -339,7 +338,7 @@ private fun OfferGallery(
             Box(
               modifier = Modifier
                 .fillMaxSize()
-                .shimmerBackground()
+                .placeholderBackground()
             )
           },
           error = {
@@ -359,7 +358,7 @@ private fun OfferGallery(
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically
     ) {
-      FrostedCircleButton(
+      GalleryCircleButton(
         contentDescription = "Back",
         onClick = onBack,
         testTag = "offer_detail_back"
@@ -391,7 +390,7 @@ private fun OfferGallery(
     }
 
     if (images.size > 1) {
-      FrostedCircleButton(
+      GalleryCircleButton(
         contentDescription = "Previous image",
         enabled = pagerState.currentPage > 0,
         onClick = {
@@ -409,7 +408,7 @@ private fun OfferGallery(
         )
       }
 
-      FrostedCircleButton(
+      GalleryCircleButton(
         contentDescription = "Next image",
         enabled = pagerState.currentPage < images.lastIndex,
         onClick = {
@@ -432,7 +431,7 @@ private fun OfferGallery(
           .align(Alignment.BottomEnd)
           .padding(end = 12.dp, bottom = 12.dp)
           .clip(RoundedCornerShape(20.dp))
-          .background(HavenColors.Canvas.copy(alpha = 0.9f))
+          .background(HavenColors.Canvas)
           .padding(horizontal = 10.dp, vertical = 6.dp)
           .testTag("offer_detail_gallery_count")
       ) {
@@ -522,7 +521,7 @@ private fun ProviderCard(
         .size(44.dp)
         .clip(CircleShape)
         .background(
-          if (HavenColors.isDark) HavenColors.BorderSubtle else Color(0xFFE5E7EB)
+          HavenColors.BorderSubtle
         ),
       contentAlignment = Alignment.Center
     ) {
@@ -686,7 +685,7 @@ private fun OfferActionArea(onMessageProvider: () -> Unit) {
 }
 
 @Composable
-private fun FrostedCircleButton(
+private fun GalleryCircleButton(
   contentDescription: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
@@ -697,9 +696,8 @@ private fun FrostedCircleButton(
   Box(
     modifier = modifier
       .size(44.dp)
-      .alpha(if (enabled) 1f else 0.4f)
       .clip(CircleShape)
-      .background(HavenColors.Canvas.copy(alpha = 0.85f))
+      .background(HavenColors.Canvas)
       .clickable(
         enabled = enabled,
         role = Role.Button,

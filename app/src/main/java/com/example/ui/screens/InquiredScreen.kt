@@ -49,7 +49,7 @@ import com.example.data.PaginatedOffers
 import com.example.ui.components.FeedOfferCard
 import com.example.ui.components.HavenTopBarContainer
 import com.example.ui.components.havenBottomSafePadding
-import com.example.ui.components.shimmerBackground
+import com.example.ui.components.placeholderBackground
 import com.example.ui.model.InquiredViewModel
 import com.example.ui.theme.HavenColors
 import com.example.ui.theme.InterFontFamily
@@ -352,28 +352,28 @@ private fun InquiredLoadingSkeleton() {
             .fillMaxWidth()
             .aspectRatio(1f)
             .clip(RoundedCornerShape(12.dp))
-            .shimmerBackground()
+            .placeholderBackground()
         )
         Box(
           modifier = Modifier
             .fillMaxWidth(0.85f)
             .height(16.dp)
             .clip(RoundedCornerShape(4.dp))
-            .shimmerBackground()
+            .placeholderBackground()
         )
         Box(
           modifier = Modifier
             .fillMaxWidth(0.5f)
             .height(14.dp)
             .clip(RoundedCornerShape(4.dp))
-            .shimmerBackground()
+            .placeholderBackground()
         )
         Box(
           modifier = Modifier
             .fillMaxWidth(0.4f)
             .height(16.dp)
             .clip(RoundedCornerShape(4.dp))
-            .shimmerBackground()
+            .placeholderBackground()
         )
       }
     }

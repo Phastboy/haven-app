@@ -13,7 +13,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import com.example.R
@@ -44,19 +43,14 @@ object SaveOfferButtonDefaults {
   /** Accessible touch target shared by every save button. */
   val MinTouchTarget = 48.dp
 
-  /** Opacity of the translucent "glass" scrim drawn behind the heart. */
-  const val GlassAlpha = 0.85f
 }
 
 /**
  * The single save/unsave control used by every Haven surface: feed, provider
  * and saved cards plus offer detail.
  *
- * Styling is centralized and theme-aware. The outlined heart sits on a
- * translucent canvas scrim, and both the saved fill and unsaved outline use
- * semantic Haven tokens, so the control stays readable over light, dark and
- * busy cover images in either theme. No platform backdrop blur is assumed
- * (minSdk 24); the translucent scrim itself provides the contrast.
+ * An opaque neutral canvas keeps the heart readable over any cover image.
+ * Saved and unsaved icons use paired semantic foreground tokens in both themes.
  *
  * Callers keep product policy (authentication, network writes, rollback and
  * ownership) in their own screen/state layers and only supply the current
@@ -87,7 +81,6 @@ fun SaveOfferButton(
         minWidth = SaveOfferButtonDefaults.MinTouchTarget,
         minHeight = SaveOfferButtonDefaults.MinTouchTarget
       )
-      .alpha(if (interactive) 1f else 0.55f)
       .clickable(enabled = interactive, role = Role.Button, onClick = onClick)
       .semantics { contentDescription = label }
       .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
@@ -97,8 +90,8 @@ fun SaveOfferButton(
       modifier = Modifier
         .size(containerSize)
         .clip(CircleShape)
-        .background(HavenColors.Canvas.copy(alpha = SaveOfferButtonDefaults.GlassAlpha))
-        .then(if (testTag != null) Modifier.testTag("${testTag}_glass") else Modifier),
+        .background(HavenColors.Canvas)
+        .then(if (testTag != null) Modifier.testTag("${testTag}_surface") else Modifier),
       contentAlignment = Alignment.Center
     ) {
       Icon(

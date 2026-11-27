@@ -52,7 +52,7 @@ import com.example.ui.components.FeedOfferCard
 import com.example.ui.components.OffersGridSkeleton
 import com.example.ui.components.HavenTopBarContainer
 import com.example.ui.components.havenBottomSafePadding
-import com.example.ui.components.shimmerBackground
+import com.example.ui.components.placeholderBackground
 import com.example.ui.theme.HavenColors
 import com.example.ui.theme.InterFontFamily
 
@@ -484,19 +484,19 @@ private fun ProviderProfileLoadingSkeleton() {
       modifier = Modifier
         .size(72.dp)
         .clip(CircleShape)
-        .shimmerBackground()
+        .placeholderBackground()
     )
     Box(
       modifier = Modifier
         .size(width = 180.dp, height = 28.dp)
         .clip(RoundedCornerShape(6.dp))
-        .shimmerBackground()
+        .placeholderBackground()
     )
     Box(
       modifier = Modifier
         .size(width = 120.dp, height = 16.dp)
         .clip(RoundedCornerShape(4.dp))
-        .shimmerBackground()
+        .placeholderBackground()
     )
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -507,14 +507,14 @@ private fun ProviderProfileLoadingSkeleton() {
           .weight(1f)
           .height(44.dp)
           .clip(RoundedCornerShape(8.dp))
-          .shimmerBackground()
+          .placeholderBackground()
       )
       Box(
         modifier = Modifier
           .weight(1f)
           .height(44.dp)
           .clip(RoundedCornerShape(8.dp))
-          .shimmerBackground()
+          .placeholderBackground()
       )
     }
     Spacer(Modifier.height(8.dp))

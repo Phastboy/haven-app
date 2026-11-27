@@ -34,27 +34,27 @@ data class HavenColorPalette(
 /**
  * Light Haven Monastic Theme Palette:
  * Strictly adheres to pure black-and-white visual weight:
- * #FFFFFF canvas, #111827 near-black actions, #E5E7EB / #D1D5DB dividers,
- * and #6B7280 muted labels. Zero red or decorative color.
+ * #FFFFFF canvas, #171717 near-black actions, #E3E3E3 / #767676 dividers,
+ * and #595959 muted labels. Zero red or decorative color.
  */
 val HavenLightPalette = HavenColorPalette(
   canvas = Color(0xFFFFFFFF),
-  primary = Color(0xFF111827),
-  textPrimary = Color(0xFF111827),
-  textSecondary = Color(0xFF6B7280),
-  textMuted = Color(0xFF9CA3AF),
+  primary = Color(0xFF171717),
+  textPrimary = Color(0xFF171717),
+  textSecondary = Color(0xFF595959),
+  textMuted = Color(0xFF595959),
   textOnDark = Color(0xFFFFFFFF),
-  borderSubtle = Color(0xFFE5E7EB),
-  borderDefault = Color(0xFFD1D5DB),
-  borderStrong = Color(0xFF111827),
+  borderSubtle = Color(0xFFE3E3E3),
+  borderDefault = Color(0xFF767676),
+  borderStrong = Color(0xFF171717),
   surfaceCard = Color(0xFFFFFFFF),
-  surfaceContainer = Color(0xFFF9FAFB),
-  surfaceDisabled = Color(0xFFF9FAFB),
-  buttonDisabled = Color(0xFF9CA3AF),
-  buttonDisabledText = Color(0xFFFFFFFF),
-  statusBarText = Color(0xFF111827),
-  homeIndicator = Color(0xFF111827),
-  snackbarBackground = Color(0xFF111827),
+  surfaceContainer = Color(0xFFF5F5F5),
+  surfaceDisabled = Color(0xFFF5F5F5),
+  buttonDisabled = Color(0xFFEEEEEE),
+  buttonDisabledText = Color(0xFF595959),
+  statusBarText = Color(0xFF171717),
+  homeIndicator = Color(0xFF171717),
+  snackbarBackground = Color(0xFF171717),
   snackbarText = Color(0xFFFFFFFF),
   isDark = false
 )
@@ -64,24 +64,24 @@ val HavenLightPalette = HavenColorPalette(
  * Deep near-black canvas, high-contrast light typography, subtle dark borders.
  */
 val HavenDarkPalette = HavenColorPalette(
-  canvas = Color(0xFF121316),
+  canvas = Color(0xFF121212),
   primary = Color(0xFFFFFFFF),
-  textPrimary = Color(0xFFF3F4F6),
-  textSecondary = Color(0xFF9CA3AF),
-  textMuted = Color(0xFF6B7280),
-  textOnDark = Color(0xFF111827),
-  borderSubtle = Color(0xFF2E3038),
-  borderDefault = Color(0xFF40424D),
+  textPrimary = Color(0xFFF5F5F5),
+  textSecondary = Color(0xFFBBBBBB),
+  textMuted = Color(0xFFAAAAAA),
+  textOnDark = Color(0xFF171717),
+  borderSubtle = Color(0xFF303030),
+  borderDefault = Color(0xFF767676),
   borderStrong = Color(0xFFFFFFFF),
-  surfaceCard = Color(0xFF1C1D22),
-  surfaceContainer = Color(0xFF23252A),
-  surfaceDisabled = Color(0xFF23252A),
-  buttonDisabled = Color(0xFF374151),
-  buttonDisabledText = Color(0xFF6B7280),
-  statusBarText = Color(0xFFF3F4F6),
-  homeIndicator = Color(0xFFE5E7EB),
-  snackbarBackground = Color(0xFF2E3038),
-  snackbarText = Color(0xFFF3F4F6),
+  surfaceCard = Color(0xFF1C1C1C),
+  surfaceContainer = Color(0xFF232323),
+  surfaceDisabled = Color(0xFF232323),
+  buttonDisabled = Color(0xFF303030),
+  buttonDisabledText = Color(0xFFBBBBBB),
+  statusBarText = Color(0xFFF5F5F5),
+  homeIndicator = Color(0xFFE3E3E3),
+  snackbarBackground = Color(0xFF303030),
+  snackbarText = Color(0xFFF5F5F5),
   isDark = true
 )
 

@@ -2,6 +2,8 @@ package com.example.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.LocalTonalElevationEnabled
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -13,6 +15,19 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 val HavenLightColorScheme = lightColorScheme(
+  scrim = Color.Black,
+  primaryFixed = HavenLightPalette.surfaceContainer,
+  primaryFixedDim = HavenLightPalette.surfaceContainer,
+  onPrimaryFixed = HavenLightPalette.textPrimary,
+  onPrimaryFixedVariant = HavenLightPalette.textSecondary,
+  secondaryFixed = HavenLightPalette.surfaceContainer,
+  secondaryFixedDim = HavenLightPalette.surfaceContainer,
+  onSecondaryFixed = HavenLightPalette.textPrimary,
+  onSecondaryFixedVariant = HavenLightPalette.textSecondary,
+  tertiaryFixed = HavenLightPalette.surfaceContainer,
+  tertiaryFixedDim = HavenLightPalette.surfaceContainer,
+  onTertiaryFixed = HavenLightPalette.textPrimary,
+  onTertiaryFixedVariant = HavenLightPalette.textSecondary,
   primary = HavenLightPalette.primary,
   onPrimary = HavenLightPalette.textOnDark,
   primaryContainer = HavenLightPalette.primary,
@@ -22,7 +37,8 @@ val HavenLightColorScheme = lightColorScheme(
   background = HavenLightPalette.canvas,
   onBackground = HavenLightPalette.textPrimary,
   surface = HavenLightPalette.canvas,
-  surfaceTint = HavenLightPalette.primary,
+  surfaceTint = HavenLightPalette.canvas,
+  inversePrimary = HavenLightPalette.textOnDark,
   inverseSurface = HavenLightPalette.primary,
   inverseOnSurface = HavenLightPalette.textOnDark,
   onSurface = HavenLightPalette.textPrimary,
@@ -50,6 +66,19 @@ val HavenLightColorScheme = lightColorScheme(
 )
 
 val HavenDarkColorScheme = darkColorScheme(
+  scrim = Color.Black,
+  primaryFixed = HavenDarkPalette.surfaceContainer,
+  primaryFixedDim = HavenDarkPalette.surfaceContainer,
+  onPrimaryFixed = HavenDarkPalette.textPrimary,
+  onPrimaryFixedVariant = HavenDarkPalette.textSecondary,
+  secondaryFixed = HavenDarkPalette.surfaceContainer,
+  secondaryFixedDim = HavenDarkPalette.surfaceContainer,
+  onSecondaryFixed = HavenDarkPalette.textPrimary,
+  onSecondaryFixedVariant = HavenDarkPalette.textSecondary,
+  tertiaryFixed = HavenDarkPalette.surfaceContainer,
+  tertiaryFixedDim = HavenDarkPalette.surfaceContainer,
+  onTertiaryFixed = HavenDarkPalette.textPrimary,
+  onTertiaryFixedVariant = HavenDarkPalette.textSecondary,
   primary = HavenDarkPalette.primary,
   onPrimary = HavenDarkPalette.textOnDark,
   primaryContainer = HavenDarkPalette.primary,
@@ -59,7 +88,8 @@ val HavenDarkColorScheme = darkColorScheme(
   background = HavenDarkPalette.canvas,
   onBackground = HavenDarkPalette.textPrimary,
   surface = HavenDarkPalette.canvas,
-  surfaceTint = HavenDarkPalette.primary,
+  surfaceTint = HavenDarkPalette.canvas,
+  inversePrimary = HavenDarkPalette.textOnDark,
   inverseSurface = HavenDarkPalette.primary,
   inverseOnSurface = HavenDarkPalette.textOnDark,
   onSurface = HavenDarkPalette.textPrimary,
@@ -115,6 +145,7 @@ fun HavenTheme(
 
   CompositionLocalProvider(
     LocalHavenColors provides palette,
+    LocalTonalElevationEnabled provides false,
     LocalContentColor provides palette.textPrimary
   ) {
     MaterialTheme(

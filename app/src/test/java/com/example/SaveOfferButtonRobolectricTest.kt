@@ -146,8 +146,8 @@ class SaveOfferButtonRobolectricTest {
     for (tag in listOf("card_save", "detail_save")) {
       compose.onNodeWithTag(tag).assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
     }
-    compose.onNodeWithTag("card_save_glass", true).assertWidthIsAtLeast(28.dp)
-    compose.onNodeWithTag("detail_save_glass", true).assertWidthIsAtLeast(44.dp)
+    compose.onNodeWithTag("card_save_surface", true).assertWidthIsAtLeast(28.dp)
+    compose.onNodeWithTag("detail_save_surface", true).assertWidthIsAtLeast(44.dp)
     assertEquals(28.dp, SaveOfferButtonDefaults.CardContainerSize)
     assertEquals(44.dp, SaveOfferButtonDefaults.DetailContainerSize)
     assertEquals(48.dp, SaveOfferButtonDefaults.MinTouchTarget)
@@ -203,7 +203,7 @@ class SaveOfferButtonRobolectricTest {
     assertEquals(1, clicks)
   }
 
-  @Test fun `glass keeps the heart readable over a busy cover in both themes`() {
+  @Test fun `solid surface keeps the heart readable over a busy cover in both themes`() {
     val mode = mutableStateOf(ThemeMode.LIGHT)
     val saved = mutableStateOf(false)
     compose.setContent {
@@ -215,17 +215,17 @@ class SaveOfferButtonRobolectricTest {
     }
     for (theme in listOf(ThemeMode.LIGHT, ThemeMode.DARK)) {
       compose.runOnIdle { mode.value = theme; saved.value = false }
-      val (unsavedDarkest, unsavedBrightest) = luminanceRange("busy_save_glass")
+      val (unsavedDarkest, unsavedBrightest) = luminanceRange("busy_save_surface")
       val unsavedCenter = centerLuminance("busy_save")
       saveScreenshot("save-button-busy-${theme.name.lowercase()}-unsaved.png")
       compose.runOnIdle { saved.value = true }
       val savedCenter = centerLuminance("busy_save")
       if (theme == ThemeMode.LIGHT) {
-        assertTrue("unsaved glass scrim stays bright", unsavedCenter > 0.5f)
+        assertTrue("unsaved surface stays bright", unsavedCenter > 0.5f)
         assertTrue("unsaved outline is visible", unsavedDarkest < 0.2f)
         assertTrue("saved fill is dark", savedCenter < 0.15f)
       } else {
-        assertTrue("unsaved glass scrim stays dark", unsavedCenter < 0.2f)
+        assertTrue("unsaved surface stays dark", unsavedCenter < 0.2f)
         assertTrue("unsaved outline is visible", unsavedBrightest > 0.5f)
         assertTrue("saved fill is light", savedCenter > 0.5f)
       }
@@ -237,7 +237,7 @@ class SaveOfferButtonRobolectricTest {
   }
 
   /** Regression: the scrim must follow the theme, never an unconditional white card tint. */
-  @Test fun `glass scrim follows the theme rather than a fixed white overlay`() {
+  @Test fun `surface follows the theme rather than a fixed white overlay`() {
     val mode = mutableStateOf(ThemeMode.LIGHT)
     val background = mutableStateOf(Color.Black)
     compose.setContent {
@@ -263,7 +263,7 @@ class SaveOfferButtonRobolectricTest {
       }
     }
     compose.onNodeWithTag("offer_save_save").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
-    compose.onNodeWithTag("offer_save_save_glass", true).assertWidthIsAtLeast(28.dp)
+    compose.onNodeWithTag("offer_save_save_surface", true).assertWidthIsAtLeast(28.dp)
     compose.onNodeWithContentDescription("Unsave offer").performClick()
     assertTrue("card heart still opens when no save callback is wired", opened)
     saveScreenshot("save-button-card-light.png")
@@ -305,7 +305,7 @@ class SaveOfferButtonRobolectricTest {
       }
     }
     compose.onNodeWithTag("offer_detail_save").assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
-    compose.onNodeWithTag("offer_detail_save_glass", true).assertWidthIsAtLeast(44.dp)
+    compose.onNodeWithTag("offer_detail_save_surface", true).assertWidthIsAtLeast(44.dp)
     compose.onNodeWithContentDescription("Save offer").assertIsDisplayed()
     saveScreenshot("save-button-detail-light.png")
     compose.runOnIdle { mode.value = ThemeMode.DARK }

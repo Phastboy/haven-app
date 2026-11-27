@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.SubcomposeAsyncImage
 import com.example.data.PaginatedFollowing
 import com.example.data.Person
-import com.example.ui.components.shimmerBackground
+import com.example.ui.components.placeholderBackground
 import com.example.ui.theme.HavenColors
 import com.example.ui.theme.InterFontFamily
 import androidx.compose.runtime.collectAsState
@@ -421,7 +421,7 @@ private fun FollowingLoadingSkeleton() {
           modifier = Modifier
             .size(44.dp)
             .clip(CircleShape)
-            .shimmerBackground()
+            .placeholderBackground()
         )
         Column(
           modifier = Modifier.weight(1f),
@@ -432,21 +432,21 @@ private fun FollowingLoadingSkeleton() {
               .fillMaxWidth(0.5f)
               .height(14.dp)
               .clip(RoundedCornerShape(4.dp))
-              .shimmerBackground()
+              .placeholderBackground()
           )
           Box(
             modifier = Modifier
               .fillMaxWidth(0.75f)
               .height(12.dp)
               .clip(RoundedCornerShape(4.dp))
-              .shimmerBackground()
+              .placeholderBackground()
           )
         }
         Box(
           modifier = Modifier
             .size(width = 80.dp, height = 36.dp)
             .clip(RoundedCornerShape(20.dp))
-            .shimmerBackground()
+            .placeholderBackground()
         )
       }
     }

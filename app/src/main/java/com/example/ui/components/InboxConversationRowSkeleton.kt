@@ -42,7 +42,7 @@ fun InboxConversationRowSkeleton(
       .testTag("conversation_row_skeleton"),
     verticalAlignment = Alignment.CenterVertically
   ) {
-    Box(modifier = Modifier.size(48.dp).shimmerBackground(CircleShape))
+    Box(modifier = Modifier.size(48.dp).placeholderBackground(CircleShape))
     Spacer(modifier = Modifier.size(12.dp))
     Column(modifier = Modifier.weight(1f)) {
       Row(
@@ -54,14 +54,14 @@ fun InboxConversationRowSkeleton(
           modifier = Modifier
             .width(nameWidth)
             .height(14.dp)
-            .shimmerBackground(RoundedCornerShape(4.dp))
+            .placeholderBackground(RoundedCornerShape(4.dp))
         )
         Spacer(modifier = Modifier.size(8.dp))
         Box(
           modifier = Modifier
             .width(36.dp)
             .height(11.dp)
-            .shimmerBackground(RoundedCornerShape(4.dp))
+            .placeholderBackground(RoundedCornerShape(4.dp))
         )
       }
       Spacer(modifier = Modifier.height(6.dp))
@@ -69,7 +69,7 @@ fun InboxConversationRowSkeleton(
         modifier = Modifier
           .width(previewWidth)
           .height(12.dp)
-          .shimmerBackground(RoundedCornerShape(4.dp))
+          .placeholderBackground(RoundedCornerShape(4.dp))
       )
     }
     Spacer(modifier = Modifier.size(20.dp))
