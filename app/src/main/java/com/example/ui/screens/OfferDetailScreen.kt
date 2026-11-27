@@ -101,7 +101,8 @@ fun OfferDetailScreen(
   modifier: Modifier = Modifier,
   onOpenProvider: (() -> Unit)? = null,
   formattedPrice: String? = null,
-  saving: Boolean = false
+  saving: Boolean = false,
+  publicUrl: String? = null
 ) {
   val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
   var authIntent by remember { mutableStateOf<DetailAuthIntent?>(null) }
@@ -133,6 +134,7 @@ fun OfferDetailScreen(
       ) {
         OfferGallery(
           offer = offer,
+          publicUrl = publicUrl,
           isSaved = isSaved,
           saving = saving,
           statusBarTop = statusBarTop,
@@ -266,7 +268,8 @@ fun NativeOfferDetailScreen(
     onSignInRequested = onSignInRequested, modifier = modifier,
     onOpenProvider = { onOpenProvider(offer.makerHandle) },
     formattedPrice = offer.priceDisplay,
-    saving = saving
+    saving = saving,
+    publicUrl = com.example.data.network.HavenPublicLinks.offer(offer.slug)
   )
 }
 
@@ -289,6 +292,7 @@ private fun OfferDetailLoadingSkeleton(modifier: Modifier = Modifier) {
 @Composable
 private fun OfferGallery(
   offer: Offer,
+  publicUrl: String?,
   isSaved: Boolean,
   saving: Boolean,
   statusBarTop: androidx.compose.ui.unit.Dp,
@@ -368,14 +372,22 @@ private fun OfferGallery(
         )
       }
 
-      SaveOfferButton(
-        saved = isSaved,
-        saving = saving,
-        onClick = onToggleSave,
-        containerSize = SaveOfferButtonDefaults.DetailContainerSize,
-        iconSize = SaveOfferButtonDefaults.DetailIconSize,
-        testTag = "offer_detail_save"
-      )
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (publicUrl != null) {
+          com.example.ui.components.SharePublicLinkButton(
+            url = publicUrl, title = offer.fullTitle,
+            modifier = Modifier.size(48.dp).background(HavenColors.Canvas, CircleShape)
+          )
+        }
+        SaveOfferButton(
+          saved = isSaved,
+          saving = saving,
+          onClick = onToggleSave,
+          containerSize = SaveOfferButtonDefaults.DetailContainerSize,
+          iconSize = SaveOfferButtonDefaults.DetailIconSize,
+          testTag = "offer_detail_save"
+        )
+      }
     }
 
     if (images.size > 1) {

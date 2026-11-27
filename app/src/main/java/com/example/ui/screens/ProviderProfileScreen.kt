@@ -127,7 +127,14 @@ fun ProviderProfileScreen(
           modifier = Modifier.weight(1f)
         )
 
-        Spacer(Modifier.size(44.dp))
+        if (profile != null) {
+          com.example.ui.components.SharePublicLinkButton(
+            url = com.example.data.network.HavenPublicLinks.profile(profile.person.handle),
+            title = profile.person.displayName, modifier = Modifier.size(44.dp)
+          )
+        } else {
+          Spacer(Modifier.size(44.dp))
+        }
       }
     }
 

@@ -49,7 +49,7 @@ object HavenCioClient {
 /** Same-origin, suspending transport shared by the API and foreground invalidation stream. */
 class HavenNetwork(
   private val client: HttpClient,
-  private val baseUrl: String = "https://haven.apps.mistral.run"
+  private val baseUrl: String = HavenPublicLinks.ORIGIN
 ) {
   companion object {
     val shared: HavenNetwork by lazy { HavenNetwork(HavenCioClient.client) }
