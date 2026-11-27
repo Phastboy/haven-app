@@ -1,3 +1,35 @@
+# 2026-11-27 local commit reconciliation
+
+Owner requested commit-journey commits. Discovery persistence and native sharing
+are committed through `8d6aec6` on `feat/discovery-device-location`.
+Tests travel with their source changes; they were not run locally. Exact-head
+CI/build/lint/device checks remain pending with prerequisite review 2026-12-01.
+No push, merge or release was performed; these additions belong to the planned
+release. Source-preparation entries below describe the earlier work state.
+
+# 2026-11-27 discovery and public sharing — source prepared
+
+On feat/discovery-device-location, discovery reuses LocationCapture for one
+explicit foreground acquisition. Confirmation stores one device-local reference,
+including acquisition time/accuracy, until replacement/off. Following temporarily
+suspends proximity without deleting that choice. No automatic capture, location
+history or backup/transfer of this preference is added. Shared provider knowledge
+is retained by the backend; account/device capture metadata stays out of that
+catalogue. Capture time now comes from acquisition, not geocoding completion.
+
+Offer details expose Share beside Save; public provider profiles expose Share
+in the header. Both share clean public URLs through Android's chooser, with
+clipboard fallback. The existing network and sharing use one public origin.
+These are additions to the already planned release, not a separate publication.
+
+Added source regressions for shared-controller cancellation/no automatic refresh,
+reference recreation/replacement/off/corruption, and public URL boundaries.
+NOT RUN: Android CI build/unit/Robolectric/lint and physical-device permissions,
+restart, sharing and backend integration. No local Gradle, provider calls,
+commit/push or release was performed in this continuation. Acting maintainer /
+executing agent owns source review on 2026-11-27 and CI prerequisite review on
+2026-12-01; obtain exact-head CI and owner device evidence before acceptance.
+
 # 2026-11-25 issue #28 implementation in progress
 
 Owner explicitly authorizes one-shot device location for proximity discovery,
