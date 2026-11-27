@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <exclude domain="sharedpref" path="haven_auth.xml" />
+    <exclude domain="sharedpref" path="haven_auth.xml" /><exclude domain="sharedpref" path="haven_discovery.xml" />
 </full-backup-content>

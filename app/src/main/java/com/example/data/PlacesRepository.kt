@@ -26,7 +26,7 @@ class HavenPlacesRepository(
     val raw = auth.resolveDiscoveryPlace(JSONObject().put("latitude", point.latitude).put("longitude", point.longitude))
     val place = JSONObject(raw)
     PlaceCandidate(place.getString("label"), place.getString("near"),
-      System.currentTimeMillis(), point.accuracyMeters, point.approximate)
+      point.capturedAtMillis, point.accuracyMeters, point.approximate)
   }
 
   override suspend fun searchPlaces(query: String): Result<List<PlaceCandidate>> = withContext(Dispatchers.IO) {

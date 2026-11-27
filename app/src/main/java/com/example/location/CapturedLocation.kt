@@ -8,6 +8,7 @@ data class CapturedLocation(
   val longitude: Double,
   val accuracyMeters: Float,
   val approximate: Boolean,
+  val capturedAtMillis: Long = System.currentTimeMillis(),
 ) {
   companion object {
     /** Rejects stale/invalid measurements and rounds coordinates to the displayed precision. */
@@ -15,7 +16,8 @@ data class CapturedLocation(
       if (!latitude.isFinite() || latitude !in -90.0..90.0 || !longitude.isFinite() || longitude !in -180.0..180.0 ||
         !accuracy.isFinite() || accuracy < 0f || ageNanos !in 0L..120_000_000_000L) return null
       fun rounded(value: Double) = kotlin.math.round(value * 100_000.0) / 100_000.0
-      return CapturedLocation(rounded(latitude), rounded(longitude), accuracy, !precisePermission || accuracy > 100f)
+      return CapturedLocation(rounded(latitude), rounded(longitude), accuracy, !precisePermission || accuracy > 100f,
+        System.currentTimeMillis() - ageNanos / 1_000_000L)
     }
   }
 

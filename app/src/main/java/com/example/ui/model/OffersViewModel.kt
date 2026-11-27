@@ -55,10 +55,16 @@ data class OffersUiState(
  */
 class OffersViewModel(
   private val repository: OffersRepository = HavenOffersRepository(),
-  private val localOffersRepository: LocalFirstOffersRepository? = null
+  private val localOffersRepository: LocalFirstOffersRepository? = null,
+  private val referenceStore: com.example.data.DiscoveryReferenceStore? = null
 ) : ViewModel() {
 
-  private val _uiState = MutableStateFlow(OffersUiState())
+  private var selectedReference = referenceStore?.read()
+  private fun initialState(): OffersUiState {
+    val reference = selectedReference
+    return OffersUiState(activeReference = reference, query = OffersQuery(near = reference?.near))
+  }
+  private val _uiState = MutableStateFlow(initialState())
   val uiState = _uiState.asStateFlow()
   private var loadJob: Job? = null
   private var generation = 0L
@@ -78,7 +84,7 @@ class OffersViewModel(
         displayedQuery = null
         scrollIndex = 0
         scrollOffset = 0
-        _uiState.value = OffersUiState()
+        _uiState.value = initialState()
         refresh()
       }
     }
@@ -225,6 +231,8 @@ class OffersViewModel(
   }
 
   fun applyReference(candidate: com.example.data.PlaceCandidate) {
+    selectedReference = candidate
+    referenceStore?.write(candidate)
     _uiState.update {
       it.copy(
         activeReference = candidate,
@@ -235,6 +243,8 @@ class OffersViewModel(
   }
 
   fun turnOffProximity() {
+    selectedReference = null
+    referenceStore?.write(null)
     _uiState.update {
       it.copy(
         activeReference = null,
@@ -249,18 +259,19 @@ class OffersViewModel(
     if (_uiState.value.query.scope == scope) return
     _uiState.update {
       it.copy(
-        query = it.query.copy(scope = scope, near = if (scope == "following") "off" else it.query.near),
-        activeReference = if (scope == "following") null else it.activeReference
+        query = it.query.copy(scope = scope, near = if (scope == "following") "off" else selectedReference?.near),
+        activeReference = if (scope == "following") null else selectedReference
       )
     }
     refresh()
   }
 
   fun clearFilters() {
-    val currentReference = _uiState.value.activeReference
+    val currentReference = selectedReference
     _uiState.update {
       it.copy(
         query = OffersQuery(near = currentReference?.near),
+        activeReference = currentReference,
         isFilterSheetVisible = false,
         draftCurrency = "Any",
         draftMinPriceText = "",
@@ -279,7 +290,7 @@ class OffersViewModel(
         val authClient = HavenAuthClient.shared(context)
         val remoteRepo = HavenOffersRepository(authClient)
         val localRepo = HavenLocalFirstOffersRepository(db, remoteRepo)
-        return OffersViewModel(remoteRepo, localRepo) as T
+        return OffersViewModel(remoteRepo, localRepo, com.example.data.DiscoveryReferenceStore(context)) as T
       }
     }
   }
