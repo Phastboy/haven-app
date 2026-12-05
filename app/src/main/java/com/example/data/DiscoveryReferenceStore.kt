@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.content.Context
+import androidx.core.content.edit
 import org.json.JSONObject
 
 /** One device-local discovery choice, overwritten on selection and erased on off. No history. */
@@ -20,20 +21,20 @@ class DiscoveryReferenceStore(context: Context) {
       require(accuracy == null || (accuracy.isFinite() && accuracy >= 0f))
       PlaceCandidate(label, near, captured, accuracy, value.optBoolean("approximate", false))
     } catch (_: Exception) {
-      preferences.edit().remove("reference").apply()
+      preferences.edit { remove("reference") }
       null
     }
   }
 
   fun write(reference: PlaceCandidate?) {
-    val editor = preferences.edit()
-    if (reference == null) editor.remove("reference") else {
-      val value = JSONObject().put("label", reference.label).put("near", reference.near)
-        .put("approximate", reference.approximate)
-      reference.capturedAtMillis?.let { value.put("capturedAtMillis", it) }
-      reference.accuracyMeters?.let { value.put("accuracyMeters", it.toDouble()) }
-      editor.putString("reference", value.toString())
+    preferences.edit {
+      if (reference == null) remove("reference") else {
+        val value = JSONObject().put("label", reference.label).put("near", reference.near)
+          .put("approximate", reference.approximate)
+        reference.capturedAtMillis?.let { value.put("capturedAtMillis", it) }
+        reference.accuracyMeters?.let { value.put("accuracyMeters", it.toDouble()) }
+        putString("reference", value.toString())
+      }
     }
-    editor.apply()
   }
 }

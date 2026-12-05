@@ -62,7 +62,11 @@ android {
       }
     }
   }
-  lint { warningsAsErrors = true }
+  lint {
+    warningsAsErrors = true
+    // Keep dependency upgrade notices visible without changing the pinned test stack.
+    informational += setOf("AndroidGradlePluginVersion", "GradleDependency", "NewerVersionAvailable")
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
