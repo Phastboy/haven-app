@@ -155,7 +155,7 @@ fun OffersScreen(
   val state by viewModel.uiState.collectAsState()
   val session by SessionManager.session.collectAsState()
   val uriHandler = LocalUriHandler.current
-  val base = "https://${HavenAuthClient.HOST}"
+  val base = com.example.data.network.HavenPublicLinks.ORIGIN
   val rootTabs = rememberRootTabsState(session.personId)
   val inboxScroll = key(session.personId) { rememberLazyListState() }
   val profileScroll = key(session.personId) { rememberScrollState() }

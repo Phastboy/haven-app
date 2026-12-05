@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Haven</string>
+    <string name="app_name">Haven Test</string>
     <string name="save_offer">Save offer</string>
     <string name="unsave_offer">Unsave offer</string>
     <string name="saving_offer">Saving offer</string>

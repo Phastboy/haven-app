@@ -18,10 +18,11 @@ import javax.crypto.spec.GCMParameterSpec
 class SecureAuthStore internal constructor(
   context: Context,
   private val keyReset: (() -> Unit)? = null,
+  namespace: String = "haven_auth",
   private val keyProvider: (() -> SecretKey)? = null
 ) {
-  private val preferences = context.getSharedPreferences("haven_auth", Context.MODE_PRIVATE)
-  private val keyAlias = "haven_device_auth_v1"
+  private val preferences = context.getSharedPreferences(namespace, Context.MODE_PRIVATE)
+  private val keyAlias = if (namespace == "haven_auth") "haven_device_auth_v1" else "${namespace}_v1"
 
   private fun key(): SecretKey {
     keyProvider?.let { return it() }

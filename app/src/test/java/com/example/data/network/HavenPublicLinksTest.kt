@@ -6,8 +6,8 @@ import org.junit.Test
 
 class HavenPublicLinksTest {
   @Test fun `public routes have no session or discovery state`() {
-    assertEquals("https://haven.apps.mistral.run/offers/silk-ab12", HavenPublicLinks.offer("silk-ab12"))
-    assertEquals("https://haven.apps.mistral.run/profiles/pelumi", HavenPublicLinks.profile("pelumi"))
+    assertEquals("https://haven-1-l032.onrender.com/offers/silk-ab12", HavenPublicLinks.offer("silk-ab12"))
+    assertEquals("https://haven-1-l032.onrender.com/profiles/pelumi", HavenPublicLinks.profile("pelumi"))
   }
   @Test fun `untrusted identifiers cannot add query fragments or paths`() {
     listOf("", "//example.com", "abc?token=secret", "abc#fragment", "../abc", "abc/def").forEach { value ->

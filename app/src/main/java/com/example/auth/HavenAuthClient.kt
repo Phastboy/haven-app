@@ -33,7 +33,6 @@ class HavenAuthClient(
   )
 
   companion object {
-    const val HOST = "haven.apps.mistral.run"
     const val TAG = "HavenAuthDiag"
 
     /** Web OAuth client ID; also the audience of Google ID tokens. */
@@ -96,7 +95,7 @@ class HavenAuthClient(
 
     @Synchronized
     fun shared(context: Context): HavenAuthClient = sharedClient ?: HavenAuthClient(
-      SecureAuthStore(context.applicationContext)
+      SecureAuthStore(context.applicationContext, namespace = "haven_typescript_auth")
     ).also { sharedClient = it }
   }
 

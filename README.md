@@ -5,6 +5,24 @@ Find offers. Know who is behind them. Start a conversation.
 Native Android app built with Kotlin, Jetpack Compose and Material 3.
 Backend: [Phastboy/haven](https://github.com/Phastboy/haven).
 
+## TypeScript integration branch
+
+`integration/typescript-api` builds a debug APK in GitHub Actions. Download
+`haven-android-typescript-test-apk` from the successful branch run. It uses the
+existing Android package, test signer and Google OAuth client. The installed
+label is **Haven Test**. Android can update the existing debug install with
+the same signer, but the test APK and production APK share a package ID.
+
+The APK points to [Haven TypeScript staging](https://haven-1-l032.onrender.com).
+The test build keeps its local credentials, feed and messages separate from
+the Rust build. Release variants and the in-app updater are disabled here.
+
+Once the staging native Google exchange is enabled, sign in with your usual
+Google account. Confirm the signed-in profile, quit and reopen to check
+session restoration, then sign out. Check offers and proximity, saved offers,
+inquiries and messaging against staging before switching back to the production
+app.
+
 ## Current app
 
 Native Google sign-in uses Credential Manager and the Haven API. Offers,
@@ -38,7 +56,7 @@ package identity and must remain stable for updates and Google OAuth.
 - `app/src/main/res/`: native resources and light/dark launch branding.
 - `app/src/test/`: unit and Robolectric regression checks.
 - `prototype/`: design references, retained for visual comparison.
-- `.github/workflows/android-apk.yml`: build, tests, lint and signed release delivery.
+- `.github/workflows/android-apk.yml`: test APK build, tests, lint and artifact upload for this branch.
 
 Use person, offer and inquiry consistently. An inquiry is non-binding;
 payments and commitments remain outside the supported product scope.

@@ -2,7 +2,7 @@ package com.example.data.network
 
 /** Public routes only: session, proximity and navigation state never enter shared links. */
 object HavenPublicLinks {
-  const val ORIGIN = "https://haven.apps.mistral.run"
+  const val ORIGIN = "https://haven-1-l032.onrender.com"
   fun offer(slug: String): String = publicPath("offers", slug)
   fun profile(handle: String): String = publicPath("profiles", handle)
 

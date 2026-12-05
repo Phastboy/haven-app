@@ -19,15 +19,8 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
-  // Preserve signing identity: existing APKs and Google OAuth depend on these certificates.
+  // Keep the registered native Google testing certificate.
   signingConfigs {
-    create("release") {
-      val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
-      storeFile = file(keystorePath)
-      storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
-      keyPassword = System.getenv("KEY_PASSWORD")
-    }
     create("debugConfig") {
       storeFile = file("${rootDir}/debug.keystore")
       storePassword = "android"
@@ -37,14 +30,6 @@ android {
   }
 
   buildTypes {
-    release {
-      isDebuggable = false
-      isCrunchPngs = false
-      isMinifyEnabled = false
-      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      // Preserve the existing release signing identity.
-      signingConfig = signingConfigs.getByName("release")
-    }
     debug {
       // Preserve the existing testing signing identity.
       signingConfig = signingConfigs.getByName("debugConfig")
@@ -82,6 +67,10 @@ android {
     includeInApk = false
     includeInBundle = true
   }
+}
+
+androidComponents {
+  beforeVariants(selector().withBuildType("release")) { variant -> variant.enable = false }
 }
 
 dependencies {

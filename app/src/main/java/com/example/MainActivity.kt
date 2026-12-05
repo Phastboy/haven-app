@@ -70,7 +70,6 @@ class MainActivity : ComponentActivity() {
     auth = HavenAuthClient.shared(this)
     setContent {
       HavenTheme {
-        com.example.updates.UpdatePrompt()
         val startup by startupViewModel.state.collectAsState()
         StartupGate(startup, startupViewModel::retry) { authenticated ->
           HavenApp(signInViewModel = signInViewModel,

@@ -74,7 +74,7 @@ abstract class HavenDatabase : RoomDatabase() {
         instance ?: Room.databaseBuilder(
           context.applicationContext,
           HavenDatabase::class.java,
-          "haven.db"
+          "haven-typescript.db"
         )
           .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
           .build()
