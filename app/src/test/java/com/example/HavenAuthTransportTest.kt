@@ -43,6 +43,80 @@ class HavenAuthTransportTest {
   private fun client(engine: MockEngine) = HttpClient(engine) { expectSuccess = false; install(HttpTimeout) }
   private val person = """{"id":"owner","display_name":"Real person","handle":"real-person"}"""
 
+  @Test fun googleVerificationFailuresKeepRotatedCredentialsWithoutReplayingExchange() = runTest {
+    var exchanges = 0
+    var profiles = 0
+    val client = client(MockEngine { request ->
+      when (request.url.encodedPath) {
+        "/api/v1/auth/google" -> {
+          exchanges++
+          respond("""{"access_token":"private-access","refresh_token":"private-refresh"}""")
+        }
+        "/api/v1/me" -> {
+          assertEquals("private-refresh", store.refreshToken)
+          when (++profiles) {
+            1 -> throw java.net.SocketTimeoutException("private-timeout")
+            2 -> respond("private-body", HttpStatusCode.ServiceUnavailable)
+            3 -> respond("""{"id":null,"display_name":"private-name","handle":"user"}""")
+            else -> respond(person)
+          }
+        }
+        else -> error("Unexpected request")
+      }
+    })
+    try {
+      val auth = HavenAuthClient(store, HavenNetwork(client, "https://haven.test"))
+      val start = HavenAuthClient.diagnosticLogs.size
+      for ((step, text) in listOf("VERIFY_ME" to "timed out", "VERIFY_ME_HTTP" to "503",
+          "PROFILE_DECODE" to "read your profile")) {
+        val message = auth.completeNativeGoogle("private-token", auth.beginNativeGoogle())
+        assertTrue(message!!.contains(text))
+        assertEquals(step, HavenAuthClient.diagnosticLogs.last().step)
+        assertNull(SessionManager.session.value.personId)
+        assertEquals("private-refresh", store.refreshToken)
+      }
+      assertNull(auth.completeNativeGoogle("private-token", auth.beginNativeGoogle()))
+      assertEquals("owner", SessionManager.session.value.personId)
+      assertEquals(4, exchanges)
+      assertEquals(4, profiles)
+      assertFalse(HavenAuthClient.diagnosticLogs.drop(start).any { it.message.contains("private-") })
+    } finally { client.close() }
+  }
+
+  @Test fun googleExchangeAndStorageErrorsStopBeforeProfileVerification() = runTest {
+    var failKey = false
+    val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    val local = SecureAuthStore(ApplicationProvider.getApplicationContext<Context>()) {
+      if (failKey) throw IllegalStateException("private-key")
+      key
+    }
+    local.refreshToken = "previous"
+    var calls = 0
+    val client = client(MockEngine { request ->
+      assertEquals("/api/v1/auth/google", request.url.encodedPath)
+      when (++calls) {
+        1 -> respond("private-body", HttpStatusCode.Unauthorized)
+        2 -> respond("private-invalid")
+        else -> {
+          failKey = true
+          respond("""{"access_token":"access","refresh_token":"new"}""")
+        }
+      }
+    })
+    try {
+      val auth = HavenAuthClient(local, HavenNetwork(client, "https://haven.test"))
+      for (step in listOf("BACKEND_EXCHANGE_HTTP", "TOKEN_DECODE", "CREDENTIAL_STORAGE")) {
+        val message = auth.completeNativeGoogle("private-token", auth.beginNativeGoogle())
+        assertFalse(message!!.contains("private"))
+        assertEquals(step, HavenAuthClient.diagnosticLogs.last().step)
+        assertNull(SessionManager.session.value.personId)
+      }
+      failKey = false
+      assertEquals("previous", local.refreshToken)
+      assertEquals(3, calls)
+    } finally { client.close() }
+  }
+
   @Test fun `refresh rotation persists before verification and concurrent 401s do not replay old tokens`() = runTest {
     var rotations = 0
     val client = client(MockEngine { request ->

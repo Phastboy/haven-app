@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
       message = "Starting native Google Sign-in flow with Android Credential Manager."
     )
     lifecycleScope.launch {
+      var stage = "NONCE_STORAGE"
       val errorMsg: String? = try {
         val nonce = withContext(Dispatchers.IO) { auth.beginNativeGoogle() }
         HavenAuthClient.logDiagnostic(
@@ -106,6 +107,7 @@ class MainActivity : ComponentActivity() {
           step = "INVOKING_NATIVE_GOOGLE_SIGN_IN",
           message = "Invoking NativeGoogleSignIn.idToken with GOOGLE_WEB_CLIENT_ID and single-use nonce."
         )
+        stage = "CREDENTIAL_ACQUISITION"
         val idToken = NativeGoogleSignIn.idToken(
           this@MainActivity,
           HavenAuthClient.GOOGLE_WEB_CLIENT_ID,
@@ -114,33 +116,34 @@ class MainActivity : ComponentActivity() {
         HavenAuthClient.logDiagnostic(
           flow = "NATIVE_GOOGLE",
           step = "ID_TOKEN_ACQUIRED",
-          message = "Google ID token acquired successfully (token length=${idToken.length}). Dispatching to Haven backend..."
+          message = "Google ID token acquired successfully. Dispatching to Haven backend..."
         )
+        stage = "SIGN_IN_COMPLETION"
         withContext(Dispatchers.IO) { auth.completeNativeGoogle(idToken, nonce) }
       } catch (e: GetCredentialCancellationException) {
         HavenAuthClient.logDiagnostic(
           flow = "NATIVE_GOOGLE",
           step = "FLOW_CANCELLED",
-          message = "Credential Manager was cancelled by the user. Not falling back to browser.",
-          throwable = e
+          message = "Credential Manager was cancelled by the user. Not falling back to browser."
         )
         auth.cancelNativeGoogle()
         "Google sign-in was cancelled."
+      } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
       } catch (e: Exception) {
         val isNoCredential = e is androidx.credentials.exceptions.NoCredentialException ||
           e.message?.contains("no credentials", ignoreCase = true) == true
         HavenAuthClient.logDiagnostic(
           flow = "NATIVE_GOOGLE",
-          step = if (isNoCredential) "NO_CREDENTIALS_AVAILABLE" else "FLOW_EXCEPTION",
-          message = "Native Google Sign-in encountered an exception: ${e.javaClass.name}: ${e.message}. (isNoCredential=$isNoCredential)",
-          isError = true,
-          throwable = e
+          step = if (isNoCredential) "NO_CREDENTIALS_AVAILABLE" else stage,
+          message = "Google sign-in failed: ${e.javaClass.simpleName}",
+          isError = true
         )
         auth.cancelNativeGoogle()
         if (isNoCredential) {
           "Google sign-in found no credentials on this device. Add a Google account in system settings and try again."
         } else {
-          "Google sign-in failed: ${e.message ?: "unexpected error"}"
+          "Google sign-in failed. Please try again."
         }
       }
       if (errorMsg != null) {
