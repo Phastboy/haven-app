@@ -118,7 +118,19 @@ class OffersViewModel(
       fun isCurrent() = generation == request && SessionManager.session.value.sameAccount(actor)
       try {
         if (reset && localOffersRepository != null) {
-          val cached = localOffersRepository.getCachedPage(query)
+          // The feed cache is optional. Keep remote errors on the regular request path.
+          val cached = try {
+            localOffersRepository.getCachedPage(query)
+          } catch (failure: Exception) {
+            when (failure) {
+              is android.database.sqlite.SQLiteException, is org.json.JSONException,
+              is java.io.IOException -> {
+                android.util.Log.w("HavenFeed", "Feed cache read failed: ${failure.javaClass.simpleName}")
+                null
+              }
+              else -> throw failure
+            }
+          }
           coroutineContext.ensureActive()
           if (!isCurrent()) return@launch
           if (cached != null) {
