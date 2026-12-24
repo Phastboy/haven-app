@@ -60,8 +60,7 @@ object NativeGoogleSignIn {
       HavenAuthClient.logDiagnostic(
         flow = "NATIVE_CREDENTIAL_MANAGER",
         step = "SIGN_IN_CANCELLED",
-        message = "User cancelled Google sign-in",
-        throwable = e
+        message = "User cancelled Google sign-in"
       )
       throw e
 
@@ -69,9 +68,8 @@ object NativeGoogleSignIn {
       HavenAuthClient.logDiagnostic(
         flow = "NATIVE_CREDENTIAL_MANAGER",
         step = "GET_CREDENTIAL_FAILED",
-        message = "Exception: ${e.javaClass.name}; message=${e.message}",
-        isError = true,
-        throwable = e
+        message = "Credential acquisition failed: ${e.javaClass.simpleName}",
+        isError = true
       )
       throw e
     }
@@ -82,7 +80,7 @@ object NativeGoogleSignIn {
         GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
     ) {
       val message =
-        "Unexpected credential type: ${credential.type}"
+        "Unexpected credential type"
 
       HavenAuthClient.logDiagnostic(
         flow = "NATIVE_CREDENTIAL_MANAGER",

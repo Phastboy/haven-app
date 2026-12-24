@@ -114,7 +114,7 @@ class HavenAuthClient(
     logDiagnostic(
       flow = "NATIVE_GOOGLE",
       step = "BEGIN_NATIVE_GOOGLE",
-      message = "Generated and saved single-use native nonce (prefix: ${nonce.take(6)}...)"
+      message = "Generated and saved single-use native nonce"
     )
     return nonce
   }
@@ -156,37 +156,61 @@ class HavenAuthClient(
     logDiagnostic(
       flow = "NATIVE_GOOGLE",
       step = "DISPATCHING_BACKEND_EXCHANGE",
-      message = "Dispatching POST /api/v1/auth/google with ID token length=${idToken.length}."
+      message = "Dispatching POST /api/v1/auth/google."
     )
-    val response = request("POST", "/api/v1/auth/google", JSONObject()
-      .put("id_token", idToken).put("nonce", nonce))
-    logDiagnostic(
-      flow = "NATIVE_GOOGLE",
-      step = "BACKEND_EXCHANGE_RESPONSE",
-      message = "Backend POST /api/v1/auth/google returned HTTP ${response.first}."
-    )
-    if (response.first != 200) {
-      val snippet = response.second.take(120).trim()
-      val msg = "Google sign-in failed (HTTP ${response.first}): ${if (snippet.isNotEmpty()) snippet else "Unauthorized"}"
-      logDiagnostic("NATIVE_GOOGLE", "BACKEND_EXCHANGE_ERROR", msg, isError = true)
-      return msg
+    fun failure(step: String, message: String): String {
+      logDiagnostic("NATIVE_GOOGLE", step, message, isError = true)
+      return message
     }
+
+    var stage = "BACKEND_EXCHANGE"
     return try {
-      val success = acceptTokens(JSONObject(response.second))
-      if (success) {
-        logDiagnostic("NATIVE_GOOGLE", "COMPLETE_SUCCESS", "Native Google sign-in completed and user verified via /api/v1/me.")
-        null
-      } else {
-        val msg = "Identity verification (/api/v1/me) failed."
-        logDiagnostic("NATIVE_GOOGLE", "VERIFY_ME_FAILED", msg, isError = true)
-        msg
+      val response = request("POST", "/api/v1/auth/google", JSONObject()
+        .put("id_token", idToken).put("nonce", nonce))
+      if (response.first != 200) return failure("BACKEND_EXCHANGE_HTTP",
+        "Google sign-in failed (HTTP ${response.first}). Please try again.")
+
+      stage = "TOKEN_DECODE"
+      val body = JSONObject(response.second)
+      val access = body.requiredText("access_token")
+      val refresh = body.requiredText("refresh_token")
+      stage = "CREDENTIAL_STORAGE"
+      store.refreshToken = refresh
+      // The new refresh token must never be paired with a previous account.
+      accessToken = null
+      SessionManager.signOut()
+      stage = "VERIFY_ME"
+      val me = request("GET", "/api/v1/me", null, access)
+      if (me.first != 200) return failure("VERIFY_ME_HTTP",
+        "Couldn’t verify your profile (HTTP ${me.first}). Please try again.")
+
+      stage = "PROFILE_DECODE"
+      val profile = JSONObject(me.second)
+      val id = profile.requiredText("id")
+      val name = profile.requiredText("display_name")
+      val handle = profile.requiredText("handle")
+      accessToken = access
+      SessionManager.signInPerson(id, name, handle)
+      logDiagnostic("NATIVE_GOOGLE", "COMPLETE_SUCCESS", "Google sign-in verified.")
+      null
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+      throw cancelled
+    } catch (error: Exception) {
+      val timeout = error is java.net.SocketTimeoutException ||
+        error is io.ktor.client.plugins.HttpRequestTimeoutException
+      val message = when (stage) {
+        "TOKEN_DECODE" -> "Couldn’t read the sign-in response."
+        "CREDENTIAL_STORAGE" -> "Couldn’t securely save your sign-in on this device."
+        "PROFILE_DECODE" -> "Couldn’t read your profile."
+        "VERIFY_ME" -> if (timeout) "Profile verification timed out." else "Couldn’t verify your profile."
+        else -> if (timeout) "Google sign-in timed out." else "Couldn’t complete Google sign-in."
       }
-    } catch (e: Exception) {
-      val msg = "Failed to parse server authentication response: ${e.message}"
-      logDiagnostic("NATIVE_GOOGLE", "PARSE_ERROR", msg, isError = true, throwable = e)
-      msg
+      failure(stage, "$message Please try again.")
     }
   }
+
+  private fun JSONObject.requiredText(key: String): String =
+    (opt(key) as? String)?.takeIf { it.isNotBlank() } ?: throw org.json.JSONException("Invalid field")
 
   /** Presence is not proof of authentication; it distinguishes retry from signed out. */
   @Synchronized
