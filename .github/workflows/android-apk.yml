@@ -71,6 +71,14 @@ jobs:
         run: bash .github/scripts/prepare-gradle.sh
       - name: Build, test, and lint
         run: '"$GRADLE_COMMAND" --no-daemon --continue :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:lintRelease'
+      - name: Show lint findings on failure
+        if: failure()
+        run: |
+          for report in app/build/reports/lint-results-{debug,release}.txt; do
+            if [[ -f "$report" ]]; then
+              grep -E ': (Error|Warning): ' "$report" || true
+            fi
+          done
       - name: Verify Kotlin CIO runtime dependencies
         run: |
           "$GRADLE_COMMAND" --no-daemon :app:dependencies --configuration releaseRuntimeClasspath > runtime-dependencies.txt
