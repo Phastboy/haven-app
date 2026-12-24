@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GridView
@@ -1007,15 +1006,8 @@ fun OffersScreen(
 
       if (error != null) {
         item(span = { GridItemSpan(2) }) {
-          val isOffline = error.contains("network", ignoreCase = true) ||
-            error.contains("connect", ignoreCase = true) ||
-            error.contains("timeout", ignoreCase = true) ||
-            error.contains("offline", ignoreCase = true) ||
-            error.contains("resolve host", ignoreCase = true)
-          val errorTitle = if (state.requiresSignIn) "Sign in to continue"
-            else if (isOffline) "You're offline" else "Something went wrong on our side"
-          val errorBody = if (isOffline) "Check your connection and try again." else error
-          val errorIcon = if (isOffline) Icons.Outlined.CloudOff else Icons.Outlined.ErrorOutline
+          val errorTitle = if (browserError != null) "Couldn’t open browser"
+            else state.failure?.title ?: "Check your filters"
 
           Box(
             modifier = Modifier
@@ -1024,9 +1016,9 @@ fun OffersScreen(
             contentAlignment = Alignment.Center
           ) {
             HavenEmptyState(
-              icon = errorIcon,
+              icon = Icons.Outlined.ErrorOutline,
               title = errorTitle,
-              body = errorBody,
+              body = error,
               primaryActionLabel = if (state.requiresSignIn) "Sign in" else "Try again",
               onPrimaryAction = {
                 browserError = null

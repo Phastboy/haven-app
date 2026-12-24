@@ -111,15 +111,19 @@ class HavenOffersRepository(
     } catch (error: HavenAuthClient.SignInRequiredException) {
       throw OffersRequestException("Please sign in to view this collection.", error, requiresSignIn = true)
     } catch (error: HavenAuthClient.HttpException) {
-      throw OffersRequestException(when (error.statusCode) {
-        400 -> "This feed request was rejected. Check your filters and try again."
-        401 -> "Please sign in to view this collection."
-        else -> "Couldn’t load offers. Please try again."
-      }, error, requiresSignIn = error.statusCode == 401)
+      throw feedHttpFailure(error)
     }
   }
 
   companion object {
+    internal fun feedHttpFailure(error: HavenAuthClient.HttpException) =
+      OffersRequestException(when (error.statusCode) {
+        400 -> "This feed request was rejected. Check your filters and try again."
+        401 -> "Please sign in to view this collection."
+        in 500..599 -> "Haven is temporarily unavailable. Please try again."
+        else -> "Couldn’t load offers. Please try again."
+      }, error, requiresSignIn = error.statusCode == 401)
+
     fun parseOffer(item: JSONObject) = FeedOffer(
       id = item.getString("id"),
       slug = item.getString("slug"),

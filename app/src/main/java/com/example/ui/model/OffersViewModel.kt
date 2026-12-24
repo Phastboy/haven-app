@@ -27,6 +27,25 @@ import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.launch
 
+enum class FeedFailure(val title: String) {
+  AUTH("Sign in to continue"),
+  HTTP("Couldn’t load offers"),
+  TIMEOUT("Request timed out"),
+  TRANSPORT("Couldn’t reach Haven"),
+  DECODING("Couldn’t read the response"),
+  STORAGE("Couldn’t access local storage"),
+  OTHER("Couldn’t load offers")
+}
+
+private fun Exception.feedFailure() = when (this) {
+  is OffersRequestException -> if (requiresSignIn) FeedFailure.AUTH else FeedFailure.HTTP
+  is java.net.SocketTimeoutException, is io.ktor.client.plugins.HttpRequestTimeoutException -> FeedFailure.TIMEOUT
+  is android.database.sqlite.SQLiteException -> FeedFailure.STORAGE
+  is org.json.JSONException -> FeedFailure.DECODING
+  is java.io.IOException -> FeedFailure.TRANSPORT
+  else -> FeedFailure.OTHER
+}
+
 data class OffersUiState(
   val query: OffersQuery = OffersQuery(),
   val items: List<FeedOffer> = emptyList(),
@@ -38,6 +57,7 @@ data class OffersUiState(
   val isRefreshing: Boolean = false,
   val error: String? = null,
   val requiresSignIn: Boolean = false,
+  val failure: FeedFailure? = null,
   val isFilterSheetVisible: Boolean = false,
   val draftCurrency: String = "Any",
   val draftMinPriceText: String = "",
@@ -112,7 +132,7 @@ class OffersViewModel(
       isLoading = retained.isEmpty(),
       isLoadingMore = !reset,
       isRefreshing = reset && retained.isNotEmpty(),
-      error = null, requiresSignIn = false
+      error = null, requiresSignIn = false, failure = null
     ) }
     loadJob = viewModelScope.launch {
       fun isCurrent() = generation == request && SessionManager.session.value.sameAccount(actor)
@@ -153,16 +173,26 @@ class OffersViewModel(
         _uiState.update { it.copy(
           items = if (reset) page.items else (before.items + page.items).distinctBy { offer -> offer.id },
           categories = page.categories, currencies = page.currencies, nextCursor = page.nextCursor,
-          isLoading = false, isLoadingMore = false, isRefreshing = false, error = null, requiresSignIn = false
+          isLoading = false, isLoadingMore = false, isRefreshing = false, error = null, requiresSignIn = false, failure = null
         ) }
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (error: Exception) {
-        if (isCurrent()) _uiState.update { it.copy(isLoading = false, isLoadingMore = false, isRefreshing = false,
-          requiresSignIn = (error as? OffersRequestException)?.requiresSignIn == true,
-          error = if (error is OffersRequestException) error.message
-            else if (reset) "Couldn’t load offers. Check your connection and try again."
-            else "Couldn’t load more offers. Please try again.") }
+        if (!isCurrent()) return@launch
+        val failure = error.feedFailure()
+        val stage = if (reset) "refresh" else "pagination"
+        android.util.Log.w("HavenFeed", "$stage $failure ${error.javaClass.simpleName}")
+        val message = when {
+          error is OffersRequestException -> error.message
+          failure == FeedFailure.TIMEOUT -> "Haven took too long to respond. Please try again."
+          failure == FeedFailure.TRANSPORT -> "Check your connection and try again."
+          failure == FeedFailure.DECODING -> "Haven returned an unreadable feed. Please try again."
+          failure == FeedFailure.STORAGE -> "Check available device storage and try again."
+          reset -> "Couldn’t load offers. Please try again."
+          else -> "Couldn’t load more offers. Please try again."
+        }
+        _uiState.update { it.copy(isLoading = false, isLoadingMore = false, isRefreshing = false,
+          failure = failure, requiresSignIn = failure == FeedFailure.AUTH, error = message) }
       }
     }
   }
@@ -218,6 +248,7 @@ class OffersViewModel(
       _uiState.update {
         it.copy(
           isFilterSheetVisible = false,
+          failure = null, requiresSignIn = false,
           error = "Choose a currency and a valid whole-number price range. Use 0 for free offers."
         )
       }
