@@ -74,7 +74,7 @@ jobs:
       - name: Show lint findings on failure
         if: failure()
         run: |
-          for report in app/build/reports/lint-results-{debug,release}.txt; do
+          for report in app/build/intermediates/lint_intermediate_text_report/*/*/lint-results-*.txt; do
             if [[ -f "$report" ]]; then
               grep -E ': (Error|Warning): ' "$report" || true
             fi
