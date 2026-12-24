@@ -24,10 +24,13 @@ jobs:
           persist-credentials: false
       - name: Verify public release metadata scripts
         run: python3 -m unittest discover -s .github/scripts -p 'test_release*.py'
-      - uses: actions/setup-java@v6.2.0
-        with:
-          distribution: microsoft
-          java-version: '21.0.13'
+      - name: Select runner JDK 21
+        run: |
+          jdk="${JAVA_HOME_21_X64:?Missing runner JDK 21}"
+          "$jdk/bin/java" -version
+          grep -Eq '^JAVA_VERSION="21[.]0[.]13"' "$jdk/release"
+          echo "JAVA_HOME=$jdk" >> "$GITHUB_ENV"
+          echo "$jdk/bin" >> "$GITHUB_PATH"
       - uses: android-actions/setup-android@v4.0.4
       - name: Install Android SDK platform
         run: android --no-metrics sdk install platforms/android-37.2 build-tools/37.0.0
