@@ -10,6 +10,7 @@ import com.example.data.OffersQuery
 import com.example.data.OffersRepository
 import com.example.data.messaging.db.HavenDatabase
 import com.example.data.offers.HavenLocalFirstOffersRepository
+import com.example.data.offers.LocalFirstOffersRepository
 import com.example.data.offers.db.FeedOfferEntity
 import com.example.ui.model.OffersViewModel
 import java.io.IOException
@@ -65,6 +66,68 @@ class HavenLocalFirstOffersRepositoryTest {
     category = "pottery",
     makerHandle = "@adaeze"
   )
+
+  @Test
+  fun unreadableCacheStillFetchesRetainsCardsOnRemoteFailureAndRetries() = runTest(testDispatcher) {
+    var requests = 0
+    val remote = OffersRepository {
+      requests++
+      if (requests == 2) throw com.example.data.OffersRequestException("Service busy", IOException())
+      OffersPage(listOf(sampleOffer("item-$requests")), emptyList(), emptyList(), null)
+    }
+    val repo = HavenLocalFirstOffersRepository(database, remote, testDispatcher)
+    val broken = object : LocalFirstOffersRepository by repo {
+      override suspend fun getCachedPage(query: OffersQuery): OffersPage? {
+        if (requests == 0) throw org.json.JSONException("invalid context")
+        throw android.database.sqlite.SQLiteException("read failed")
+      }
+    }
+    val vm = OffersViewModel(remote, broken)
+    advanceUntilIdle()
+    assertEquals("item-1", vm.uiState.value.items.single().id)
+    assertNull(vm.uiState.value.error)
+    vm.refresh()
+    advanceUntilIdle()
+    assertEquals("item-1", vm.uiState.value.items.single().id)
+    assertEquals("Service busy", vm.uiState.value.error)
+    vm.refresh()
+    advanceUntilIdle()
+    assertEquals(3, requests)
+    assertEquals("item-3", vm.uiState.value.items.single().id)
+    assertNull(vm.uiState.value.error)
+  }
+
+  @Test
+  fun cancelledOrObsoleteCacheReadsNeverStartRemoteWork() = runTest(testDispatcher) {
+    val session = com.example.ui.model.SessionManager
+    session.signInPerson("first", "First", "first")
+    try {
+      val actors = mutableListOf<String?>()
+      val remote = OffersRepository {
+        actors.add(session.session.value.personId)
+        OffersPage(listOf(sampleOffer("new")), emptyList(), emptyList(), null)
+      }
+      val repo = HavenLocalFirstOffersRepository(database, remote, testDispatcher)
+      var reads = 0
+      val broken = object : LocalFirstOffersRepository by repo {
+        override suspend fun getCachedPage(query: OffersQuery): OffersPage? {
+          if (++reads == 1) throw kotlinx.coroutines.CancellationException("cancelled")
+          if (reads == 2) session.signInPerson("second", "Second", "second")
+          throw IOException("unavailable")
+        }
+      }
+      val vm = OffersViewModel(remote, broken)
+      advanceUntilIdle()
+      assertTrue(actors.isEmpty())
+      vm.refresh()
+      advanceUntilIdle()
+      assertEquals(listOf("second"), actors)
+      assertEquals("new", vm.uiState.value.items.single().id)
+    } finally {
+      session.signOut()
+      advanceUntilIdle()
+    }
+  }
 
   @Test
   fun failedIndexWritesKeepRemotePagesVisibleAndRollbackUntilRetry() = runTest(testDispatcher) {
