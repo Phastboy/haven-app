@@ -67,6 +67,50 @@ class HavenLocalFirstOffersRepositoryTest {
   )
 
   @Test
+  fun failedIndexWritesKeepRemotePagesVisibleAndRollbackUntilRetry() = runTest(testDispatcher) {
+    val sql = database.openHelper.writableDatabase
+    fun failWrites() = sql.execSQL(
+      "CREATE TRIGGER reject_page BEFORE INSERT ON feed_query_cache " +
+        "BEGIN SELECT RAISE(ABORT, 'test cache failure'); END"
+    )
+    val first = sampleOffer("a").copy(isSaved = true, distanceMeters = 12.0)
+    val second = sampleOffer("b")
+    val remote = OffersRepository { query ->
+      if (query.after == null) OffersPage(listOf(first), emptyList(), emptyList(), "next")
+      else OffersPage(listOf(first, second), emptyList(), emptyList(), "last")
+    }
+    val repo = HavenLocalFirstOffersRepository(database, remote, testDispatcher)
+    failWrites()
+    val vm = OffersViewModel(repository = remote, localOffersRepository = repo)
+    advanceUntilIdle()
+    assertEquals(listOf(first), vm.uiState.value.items)
+    assertEquals("next", vm.uiState.value.nextCursor)
+    assertNull(vm.uiState.value.error)
+    assertNull(repo.getCachedOfferBySlug(first.slug))
+    assertNull(repo.getCachedPage(OffersQuery()))
+
+    sql.execSQL("DROP TRIGGER reject_page")
+    vm.refresh()
+    advanceUntilIdle()
+    assertEquals("next", repo.getCachedPage(OffersQuery())!!.nextCursor)
+
+    failWrites()
+    vm.loadMore()
+    advanceUntilIdle()
+    assertEquals(listOf(first, second), vm.uiState.value.items)
+    assertEquals("last", vm.uiState.value.nextCursor)
+    assertNull(vm.uiState.value.error)
+    assertNull(repo.getCachedOfferBySlug(second.slug))
+    assertEquals("next", repo.getCachedPage(OffersQuery())!!.nextCursor)
+
+    sql.execSQL("DROP TRIGGER reject_page")
+    repo.fetchMoreAndCache(OffersQuery(after = "next"), listOf("a")).getOrThrow()
+    val cached = repo.getCachedPage(OffersQuery())!!
+    assertEquals(listOf("a", "b"), cached.items.map { it.id })
+    assertEquals("last", cached.nextCursor)
+  }
+
+  @Test
   fun testCachedFeedOpeningReturnsImmediatelyFromRoom() = runTest(testDispatcher) {
     val query = OffersQuery()
     val localRepo = HavenLocalFirstOffersRepository(

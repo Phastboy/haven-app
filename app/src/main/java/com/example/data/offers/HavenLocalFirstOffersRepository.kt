@@ -1,5 +1,7 @@
 package com.example.data.offers
 
+import android.database.sqlite.SQLiteException
+import android.util.Log
 import androidx.room.withTransaction
 import com.example.ui.model.SessionManager
 import kotlinx.coroutines.CancellationException
@@ -64,6 +66,15 @@ class HavenLocalFirstOffersRepository(
     }.distinctUntilChanged()
   }
 
+  // Catch outside Room so a failed query-index write rolls back the offer rows too.
+  private suspend fun persistPage(write: suspend () -> Unit) {
+    try {
+      database.withTransaction { write() }
+    } catch (failure: SQLiteException) {
+      Log.w("HavenFeed", "Feed cache write failed: ${failure.javaClass.simpleName}")
+    }
+  }
+
   override suspend fun fetchAndCache(query: OffersQuery): Result<OffersPage> = withContext(ioDispatcher) {
     try {
       val actor = SessionManager.session.value
@@ -71,29 +82,29 @@ class HavenLocalFirstOffersRepository(
       val freshPage = remoteRepository.fetch(query.copy(after = null))
       if (!SessionManager.session.value.sameAccount(actor)) throw CancellationException("Account changed")
 
-      // 1. Upsert offer records into Room
-      val entities = freshPage.items.map { FeedOfferEntity.fromFeedOffer(it.copy(isSaved = null, distanceMeters = null)) }
-
-      // 2. Persist authoritative backend ranking order
-      val orderedIds = JSONArray().apply { freshPage.items.forEach { put(it.id) } }.toString()
-      val categoriesJson = serializeCategories(freshPage.categories)
-      val currenciesJson = JSONArray(freshPage.currencies).toString()
-
-      val cacheEntry = FeedQueryCacheEntity(
-        queryKey = key,
-        orderedOfferIdsJson = orderedIds,
-        nextCursor = freshPage.nextCursor,
-        categoriesJson = categoriesJson,
-        currenciesJson = currenciesJson,
-        contextJson = serializeContext(freshPage.items),
-        lastFetchedAt = System.currentTimeMillis()
-      )
-      database.withTransaction {
+      persistPage {
         if (!SessionManager.session.value.sameAccount(actor)) throw CancellationException("Account changed")
+        // 1. Upsert offer records into Room
+        val entities = freshPage.items.map { FeedOfferEntity.fromFeedOffer(it.copy(isSaved = null, distanceMeters = null)) }
+
+        // 2. Persist authoritative backend ranking order
+        val orderedIds = JSONArray().apply { freshPage.items.forEach { put(it.id) } }.toString()
+        val categoriesJson = serializeCategories(freshPage.categories)
+        val currenciesJson = JSONArray(freshPage.currencies).toString()
+
+        val cacheEntry = FeedQueryCacheEntity(
+          queryKey = key,
+          orderedOfferIdsJson = orderedIds,
+          nextCursor = freshPage.nextCursor,
+          categoriesJson = categoriesJson,
+          currenciesJson = currenciesJson,
+          contextJson = serializeContext(freshPage.items),
+          lastFetchedAt = System.currentTimeMillis()
+        )
         offerDao.upsertOffers(entities)
         queryCacheDao.upsertCache(cacheEntry)
       }
-
+      if (!SessionManager.session.value.sameAccount(actor)) throw CancellationException("Account changed")
       Result.success(freshPage)
     } catch (e: CancellationException) {
       throw e
@@ -112,30 +123,35 @@ class HavenLocalFirstOffersRepository(
       val freshPage = remoteRepository.fetch(query)
       if (!SessionManager.session.value.sameAccount(actor)) throw CancellationException("Account changed")
 
-      // 1. Upsert newly fetched offers
-      val entities = freshPage.items.map { FeedOfferEntity.fromFeedOffer(it.copy(isSaved = null, distanceMeters = null)) }
-
-      // 2. Append new IDs without duplicating
-      val combinedIds = (currentOfferIds + freshPage.items.map { it.id }).distinct()
-      val orderedIds = JSONArray().apply { combinedIds.forEach { put(it) } }.toString()
-      val categoriesJson = serializeCategories(freshPage.categories)
-      val currenciesJson = JSONArray(freshPage.currencies).toString()
-
-      val cacheEntry = FeedQueryCacheEntity(
-        queryKey = key,
-        orderedOfferIdsJson = orderedIds,
-        nextCursor = freshPage.nextCursor,
-        categoriesJson = categoriesJson,
-        currenciesJson = currenciesJson,
-        contextJson = mergeContext(queryCacheDao.getCache(key)?.contextJson, freshPage.items),
-        lastFetchedAt = System.currentTimeMillis()
-      )
-      database.withTransaction {
+      persistPage {
         if (!SessionManager.session.value.sameAccount(actor)) throw CancellationException("Account changed")
+        // A prior page may have rendered without being cached. Never store a broken chain.
+        val previous = queryCacheDao.getCache(key)
+        if (query.after != null && (previous == null || previous.nextCursor != query.after ||
+            parseIdsJson(previous.orderedOfferIdsJson) != currentOfferIds)) return@persistPage
+
+        // 1. Upsert newly fetched offers
+        val entities = freshPage.items.map { FeedOfferEntity.fromFeedOffer(it.copy(isSaved = null, distanceMeters = null)) }
+
+        // 2. Append new IDs without duplicating
+        val combinedIds = (currentOfferIds + freshPage.items.map { it.id }).distinct()
+        val orderedIds = JSONArray().apply { combinedIds.forEach { put(it) } }.toString()
+        val categoriesJson = serializeCategories(freshPage.categories)
+        val currenciesJson = JSONArray(freshPage.currencies).toString()
+
+        val cacheEntry = FeedQueryCacheEntity(
+          queryKey = key,
+          orderedOfferIdsJson = orderedIds,
+          nextCursor = freshPage.nextCursor,
+          categoriesJson = categoriesJson,
+          currenciesJson = currenciesJson,
+          contextJson = mergeContext(previous?.contextJson, freshPage.items),
+          lastFetchedAt = System.currentTimeMillis()
+        )
         offerDao.upsertOffers(entities)
         queryCacheDao.upsertCache(cacheEntry)
       }
-
+      if (!SessionManager.session.value.sameAccount(actor)) throw CancellationException("Account changed")
       Result.success(freshPage)
     } catch (e: CancellationException) {
       throw e
