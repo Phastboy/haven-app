@@ -26,8 +26,8 @@ jobs:
         run: python3 -m unittest discover -s .github/scripts -p 'test_release*.py'
       - uses: actions/setup-java@v6.2.0
         with:
-          distribution: temurin
-          java-version: '21.0.13+9'
+          distribution: microsoft
+          java-version: '21.0.13'
       - uses: android-actions/setup-android@v4.0.4
       - name: Install Android SDK platform
         run: android --no-metrics sdk install platforms/android-37.2 build-tools/37.0.0
