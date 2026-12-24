@@ -1,8 +1,8 @@
 # Android build and release
 
 Supported tools are Android Studio, the Gradle wrapper and GitHub Actions.
-The wrapper pins Gradle 9.9.1 with an official SHA-256. CI uses Temurin
-21.0.13+9, JVM target 17, compile API 37.2, target 37 and build-tools 37.0.0.
+The wrapper pins Gradle 9.9.4 with an official SHA-256. CI checks the runner JDK
+21.0.13, JVM target 17, compile API 37.2, target 37 and build-tools 37.0.0.
 Minimum SDK remains 24. Exact library/tool versions are in the version catalog.
 Use Kotlin application sources and Ktor CIO; do not add Java/OkHttp engines.
 
