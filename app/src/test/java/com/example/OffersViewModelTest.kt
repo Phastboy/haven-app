@@ -7,6 +7,8 @@ import com.example.data.OffersPage
 import com.example.data.OffersQuery
 import com.example.data.OffersRepository
 import com.example.ui.model.OffersViewModel
+import com.example.ui.model.FeedFailure
+import com.example.auth.HavenAuthClient
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +37,28 @@ class OffersViewModelTest {
   private fun offer(id: String) = FeedOffer(id, "offer-$id", "Server title $id", "Real maker", "Free", null)
   private fun page(items: List<FeedOffer>, next: String? = null) = OffersPage(items,
     listOf(FeedCategory("food-groceries", "Food & groceries")), listOf("NGN"), next)
+
+  @Test fun feedFailureCategoriesKeepPrivateDetailsOutOfUi() = runTest(dispatcher) {
+    fun http(code: Int) = HavenOffersRepository.feedHttpFailure(HavenAuthClient.HttpException(code, "private"))
+    val cases = listOf(
+      org.json.JSONException("private") to FeedFailure.DECODING,
+      android.database.sqlite.SQLiteException("private") to FeedFailure.STORAGE,
+      java.net.SocketTimeoutException("private") to FeedFailure.TIMEOUT,
+      IOException("private") to FeedFailure.TRANSPORT,
+      http(401) to FeedFailure.AUTH,
+      http(400) to FeedFailure.HTTP,
+      http(503) to FeedFailure.HTTP
+    )
+    for ((error, expected) in cases) {
+      val model = OffersViewModel(OffersRepository { throw error })
+      advanceUntilIdle()
+      val state = model.uiState.value
+      assertEquals(expected, state.failure)
+      assertEquals(expected == FeedFailure.AUTH, state.requiresSignIn)
+      assertFalse(state.error!!.contains("private"))
+      assertFalse(expected.title.contains("offline", ignoreCase = true))
+    }
+  }
 
   @Test fun `unchanged page cursor becomes retryable error without replacing retained cards`() = runTest(dispatcher) {
     var requests = 0
@@ -74,6 +98,7 @@ class OffersViewModelTest {
     pending.completeExceptionally(IOException("offline"))
     advanceUntilIdle()
     assertFalse(model.uiState.value.isLoadingMore)
+    assertEquals(FeedFailure.TRANSPORT, model.uiState.value.failure)
     assertNotNull(model.uiState.value.error)
     assertEquals("next", model.uiState.value.nextCursor)
     assertEquals(listOf("1"), model.uiState.value.items.map { it.id })
