@@ -28,7 +28,7 @@ jobs:
         run: |
           jdk="${JAVA_HOME_21_X64:?Missing runner JDK 21}"
           "$jdk/bin/java" -version
-          grep -Eq '^JAVA_VERSION="21[.]0[.]13"' "$jdk/release"
+          grep -Eq '^JAVA_VERSION="21[.]0[.]13([.][0-9]+)?"' "$jdk/release"
           echo "JAVA_HOME=$jdk" >> "$GITHUB_ENV"
           echo "$jdk/bin" >> "$GITHUB_PATH"
       - uses: android-actions/setup-android@v4.0.4
