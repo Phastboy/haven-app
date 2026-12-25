@@ -32,6 +32,7 @@ data class OfferEditorState(
   val price: String = "", val currency: String = "NGN", val place: OfferPlace? = null,
   val images: List<EditorImage> = emptyList(), val options: OfferFormOptions? = null,
   val loading: Boolean = true, val busy: Boolean = false, val dirty: Boolean = false,
+  val placeQuery: String? = null,
   val searching: Boolean = false, val places: List<OfferPlace> = emptyList(),
   val error: String? = null, val placeError: String? = null, val progress: String? = null,
   val allowPrivateSave: Boolean = false,
@@ -118,7 +119,7 @@ class OfferEditorViewModel(
   }
   fun search(query: String) {
     if (mutable.value.searching || mutable.value.busy) return
-    mutable.update { it.copy(searching = true, placeError = null) }
+    mutable.update { it.copy(searching = true, placeQuery = query.trim(), places = emptyList(), placeError = null) }
     viewModelScope.launch {
       try { val places = withTimeout(15_000L) { repository.search(query) }; mutable.update { it.copy(places = places, searching = false) } }
       catch (_: TimeoutCancellationException) { mutable.update { it.copy(searching = false, placeError = "Place search took too long. Retry or continue without location.") } }
