@@ -27,9 +27,29 @@ import org.robolectric.annotation.Config
 class OfferLocationEditorRobolectricTest {
   @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+  @Test fun suggestionsAndCreditsOnlyAppearForTheSubmittedQuery() {
+    val query = mutableStateOf("town")
+    val state = OfferEditorState(placeQuery = "town", places = listOf(
+      OfferPlace("a", "Town market", "Powered by Geoapify · Map data", "https://www.geoapify.com/"),
+      OfferPlace("b", "Town centre", "Powered by Geoapify · Map data", "https://www.geoapify.com/")
+    ))
+    compose.setContent {
+      HavenTheme(ThemeMode.LIGHT) {
+        OfferLocationEditor(state, query.value, {}, OfferLocationCaptureState(), {}, {}, {}, {})
+      }
+    }
+    compose.onNodeWithText("Town market").assertIsDisplayed()
+    compose.onNodeWithText("Map data").assertIsDisplayed()
+    compose.onNodeWithText("Powered by Geoapify").assertIsDisplayed()
+    compose.runOnIdle { query.value = "village" }
+    compose.onNodeWithText("Town market").assertDoesNotExist()
+    compose.onNodeWithText("Map data").assertDoesNotExist()
+    compose.onNodeWithText("Powered by Geoapify").assertDoesNotExist()
+  }
+
   @Test fun `readable selected place permits manual replacement and removal without a review step`() {
     val state = mutableStateOf(OfferEditorState(place = OfferPlace("resolved", "Shopping complex, Yaba"),
-      places = listOf(OfferPlace("manual", "Another place"))))
+      placeQuery = "town", places = listOf(OfferPlace("manual", "Another place"))))
     compose.setContent {
       HavenTheme(ThemeMode.LIGHT) {
         OfferLocationEditor(state.value, "town", {}, OfferLocationCaptureState(),

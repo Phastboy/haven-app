@@ -31,13 +31,6 @@ fun OfferLocationEditor(
     Text("Your chosen place is shown with your offer. You can change or remove it before publishing, or edit it later. This does not change discovery proximity.", color = HavenColors.TextSecondary)
     state.place?.let { place ->
       Text(place.label, color = HavenColors.TextPrimary)
-      place.attribution?.let { Text(it, color = HavenColors.TextSecondary) }
-      if (place.sourceUrl == "https://www.geoapify.com/") {
-        TextButton(onClick = {
-          try { context.startActivity(Intent(Intent.ACTION_VIEW, "https://www.geoapify.com/".toUri())) }
-          catch (_: android.content.ActivityNotFoundException) { android.widget.Toast.makeText(context, "No browser is available to open this link.", android.widget.Toast.LENGTH_SHORT).show() }
-        }) { Text("Powered by Geoapify") }
-      }
       TextButton(onClick = { onSelect(null) }, enabled = !state.busy) { Text("Remove location") }
     }
     OutlinedButton(onClick = onCapture, enabled = !state.busy && !captureState.pending,
@@ -57,9 +50,24 @@ fun OfferLocationEditor(
     OutlinedButton(onClick = onSearch, enabled = !state.busy && !state.searching && query.trim().length >= 3) {
       Text(if (state.searching) "Searching…" else "Search places")
     }
-    state.placeError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    val choices = (state.places + state.options?.recentPlaces.orEmpty()).distinctBy { it.token }
-    choices.forEach { place ->
+    val current = query.trim() == state.placeQuery
+    if (current) state.placeError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    val results = if (current) state.places.distinctBy { it.token } else emptyList()
+    val choices = (results + state.options?.recentPlaces.orEmpty()).distinctBy { it.token }
+    val visible = listOfNotNull(state.place) + choices
+    val linked = visible.any { it.sourceUrl == "https://www.geoapify.com/" }
+    visible.mapNotNull { it.attribution }.distinct().forEach { credit ->
+      val text = if (linked) credit.removePrefix("Powered by Geoapify · ") else credit
+      if (!linked || text != "Powered by Geoapify") Text(text, color = HavenColors.TextSecondary)
+    }
+    if (linked) {
+      TextButton(onClick = {
+        try { context.startActivity(Intent(Intent.ACTION_VIEW, "https://www.geoapify.com/".toUri())) }
+        catch (_: android.content.ActivityNotFoundException) { android.widget.Toast.makeText(context, "No browser is available to open this link.", android.widget.Toast.LENGTH_SHORT).show() }
+      }) { Text("Powered by Geoapify") }
+    }
+    choices.forEachIndexed { index, place ->
+      if (index == results.size) Text("Recent places", color = HavenColors.TextSecondary)
       TextButton(onClick = { onSelect(place) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
         Text(place.label, modifier = Modifier.fillMaxWidth())
       }
