@@ -77,7 +77,11 @@ android {
       }
     }
   }
-  lint { warningsAsErrors = true }
+  lint {
+    warningsAsErrors = true
+    textReport = true
+    textOutput = file("stdout")
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
