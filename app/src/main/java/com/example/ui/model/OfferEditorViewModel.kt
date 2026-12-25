@@ -160,8 +160,7 @@ class OfferEditorViewModel(
           mutable.update { it.copy(progress = "Uploading photo…") }
           val before = remote.images.map { it.id }.toSet()
           remote = step { repository.upload(id, image) }
-          val uploaded = remote.images.firstOrNull { it.url.endsWith("/${image.uploadId}") }
-            ?: remote.images.filter { it.id !in before }.singleOrNull()
+          val uploaded = confirmedUpload(image, remote.images, before)
             ?: throw java.io.IOException("Could not confirm the uploaded photo")
           desired = desired.map { if (it.uploadId == image.uploadId) uploaded else it }
           mutable.update { it.copy(images = desired, allowPrivateSave = !remote.isPublic) }; retain()
@@ -214,9 +213,23 @@ class OfferEditorViewModel(
       else -> null
     }
 
+    // Owner responses end in the upload ID (Cloudinary) or its detail variant (R2).
+    private fun matchingUpload(image: EditorImage, remote: List<EditorImage>): EditorImage? =
+      remote.firstOrNull { candidate ->
+        val path = try {
+          java.net.URI(candidate.url).rawPath
+        } catch (_: java.net.URISyntaxException) {
+          null
+        }
+        path?.removeSuffix("/t_detail.webp")?.endsWith("/${image.uploadId}") == true
+      }
+
+    internal fun confirmedUpload(image: EditorImage, remote: List<EditorImage>, before: Set<String?>): EditorImage? =
+      matchingUpload(image, remote) ?: remote.filter { it.id !in before }.singleOrNull()
+
     fun reconcileUploadedImages(desired: List<EditorImage>, remote: List<EditorImage>): List<EditorImage> =
       desired.map { image ->
-        if (image.id == null) remote.firstOrNull { it.url.endsWith("/${image.uploadId}") } ?: image else image
+        if (image.id == null) matchingUpload(image, remote) ?: image else image
       }
 
     fun validate(state: OfferEditorState): String? = when {
