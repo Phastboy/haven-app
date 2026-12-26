@@ -162,10 +162,24 @@ class HavenProductionMessagingTransport(
       timestampIso = createdAt,
       timestampMillis = MessagingTime.parseIsoToMillis(createdAt),
       attachedOfferSlug = offer?.optionalString("slug"),
-      attachedOfferTitle = offer?.optionalString("title")
+      attachedOfferTitle = offer?.optionalString("title") ?: item.sharedListingTitle()
     )
   }
 }
 
 private fun JSONObject.optionalString(key: String): String? =
   if (isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
+
+// Shares are historical labels. Never treat a share URL as an editable offer slug.
+internal fun JSONObject.sharedListingTitle(): String? {
+  val share = optJSONObject("share") ?: return null
+  val title = (share.opt("title") as? String)?.takeIf { it.isNotBlank() } ?: return null
+  val label = when (share.optString("kind")) {
+    "offer" -> "Offer"
+    "venue" -> "Venue or stay"
+    "journey" -> "Journey"
+    "event" -> "Event"
+    else -> return null
+  }
+  return "$label · $title"
+}
