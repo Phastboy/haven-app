@@ -162,6 +162,7 @@ class HavenProductionMessagingTransport(
       timestampIso = createdAt,
       timestampMillis = MessagingTime.parseIsoToMillis(createdAt),
       attachedOfferSlug = offer?.optionalString("slug"),
+      sharedListingPath = if (offer == null) item.sharedListingPath() else null,
       attachedOfferTitle = offer?.optionalString("title") ?: item.sharedListingTitle()
     )
   }
@@ -182,4 +183,27 @@ internal fun JSONObject.sharedListingTitle(): String? {
     else -> return null
   }
   return "$label · $title"
+}
+
+private val listingRoute = Regex("/(offers|venues|events|journeys)/[a-zA-Z0-9_-]+(?:/departures/[a-zA-Z0-9_-]+)?")
+
+internal fun String.isPublicListingPath(): Boolean =
+  length <= 1000 && listingRoute.matches(this) &&
+    (startsWith("/journeys/") || !contains("/departures/")) &&
+    !startsWith("/venues/checkout") && !startsWith("/events/checkout") && !startsWith("/journeys/checkout")
+
+internal fun JSONObject.sharedListingPath(): String? {
+  val share = optJSONObject("share") ?: return null
+  val path = share.opt("url") as? String ?: return null
+  if (!path.isPublicListingPath()) return null
+  val id = share.opt("id") as? String ?: return null
+  val departure = share.optionalString("departure_id")
+  val expected = when (share.optString("kind")) {
+    "offer" -> return path.takeIf { it.startsWith("/offers/") && departure == null }
+    "venue" -> "/venues/$id"
+    "event" -> "/events/$id"
+    "journey" -> "/journeys/$id" + (departure?.let { "/departures/$it" } ?: "")
+    else -> return null
+  }
+  return path.takeIf { it == expected }
 }

@@ -258,6 +258,7 @@ class HavenLocalFirstMessagingRepository(
         status = MessageDeliveryStatus.SENT,
         errorMessage = null,
         attachedOfferSlug = remote.attachedOfferSlug,
+        sharedListingPath = remote.sharedListingPath,
         attachedOfferTitle = remote.attachedOfferTitle,
         attachedOfferPrice = remote.attachedOfferPrice
       )

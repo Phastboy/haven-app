@@ -41,18 +41,23 @@ class HavenDatabaseMigrationTest {
       }
       initial.close()
       SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+        db.execSQL("ALTER TABLE messages DROP COLUMN sharedListingPath")
         if (!hadLocation) db.execSQL("ALTER TABLE feed_offers DROP COLUMN location")
         db.execSQL("ALTER TABLE feed_query_cache DROP COLUMN contextJson")
         db.execSQL("ALTER TABLE message_outbox DROP COLUMN ownerPersonId")
         db.version = oldVersion
       }
       val upgraded = Room.databaseBuilder(context, HavenDatabase::class.java, name)
-        .addMigrations(HavenDatabase.MIGRATION_2_3, HavenDatabase.MIGRATION_3_4)
+        .addMigrations(HavenDatabase.MIGRATION_2_3, HavenDatabase.MIGRATION_3_4, HavenDatabase.MIGRATION_4_5)
         .allowMainThreadQueries().build()
       try {
         // Opening invokes Room's complete schema validation, not just our ALTER SQL.
         val db = upgraded.openHelper.writableDatabase
-        assertEquals(4, db.version)
+        assertEquals(5, db.version)
+        db.query("SELECT sharedListingPath FROM messages WHERE clientMessageId = 'pending-id'").use { cursor ->
+          assertEquals(true, cursor.moveToFirst())
+          assertEquals(true, cursor.isNull(0))
+        }
         db.query("SELECT text FROM message_outbox WHERE clientMessageId = 'pending-id'").use { cursor ->
           assertEquals(true, cursor.moveToFirst())
           assertEquals("Keep my message", cursor.getString(0))

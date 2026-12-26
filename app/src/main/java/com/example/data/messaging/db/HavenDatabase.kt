@@ -18,7 +18,7 @@ import com.example.data.offers.db.FeedQueryCacheEntity
     FeedOfferEntity::class,
     FeedQueryCacheEntity::class
   ],
-  version = 4,
+  version = 5,
   exportSchema = false
 )
 abstract class HavenDatabase : RoomDatabase() {
@@ -66,6 +66,12 @@ abstract class HavenDatabase : RoomDatabase() {
       }
     }
 
+    val MIGRATION_4_5 = object : androidx.room.migration.Migration(4, 5) {
+      override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE messages ADD COLUMN sharedListingPath TEXT")
+      }
+    }
+
     @Volatile
     private var instance: HavenDatabase? = null
 
@@ -76,7 +82,7 @@ abstract class HavenDatabase : RoomDatabase() {
           HavenDatabase::class.java,
           "haven.db"
         )
-          .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+          .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
           .build()
           .also { instance = it }
       }

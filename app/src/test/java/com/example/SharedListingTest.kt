@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.data.messaging.transport.sharedListingTitle
+import com.example.data.messaging.transport.sharedListingPath
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -26,5 +27,31 @@ class SharedListingTest {
     assertNull(message.sharedListingTitle())
     share.put("kind", "event").put("title", JSONObject.NULL)
     assertNull(message.sharedListingTitle())
+  }
+
+  @Test fun linksStayBoundToTheSharedListingAndDeparture() {
+    val share = JSONObject().put("kind", "journey").put("id", "j1").put("departure_id", "run-2")
+    val message = JSONObject().put("share", share)
+    fun path(value: String): String? {
+      share.put("url", value)
+      return message.sharedListingPath()
+    }
+    val selected = "/journeys/j1/departures/run-2"
+    assertEquals(selected, path(selected))
+    for (bad in listOf("/journeys/j1", "/journeys/j1/departures/run-1", "/journeys/j2/departures/run-2",
+      "https://example.org$selected", "/$selected", "$selected?token=test", "$selected#other", "/journeys/../checkout")) {
+      assertNull(path(bad))
+    }
+    share.remove("departure_id")
+    assertEquals("/journeys/j1", path("/journeys/j1"))
+    share.put("kind", "offer")
+    assertEquals("/offers/oak-desk", path("/offers/oak-desk"))
+    assertNull(path("/offers/oak-desk/departures/run-2"))
+    share.put("kind", "venue")
+    assertEquals("/venues/j1", path("/venues/j1"))
+    share.put("kind", "event")
+    assertEquals("/events/j1", path("/events/j1"))
+    share.put("id", "checkout")
+    assertNull(path("/events/checkout"))
   }
 }
