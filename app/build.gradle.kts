@@ -15,6 +15,7 @@ android {
     targetSdk = 37
     versionCode = 18
     versionName = "0.0.71"
+    buildConfigField("boolean", "FOOD_PICKUP", (providers.gradleProperty("foodPickup").orNull == "true").toString())
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

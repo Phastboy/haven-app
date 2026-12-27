@@ -2,6 +2,8 @@ package com.example
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import com.example.ui.screens.PickupPanel
 import com.example.ui.components.OfferCardSkeleton
 import com.example.ui.components.OffersGridSkeleton
 import com.example.ui.model.SessionManager
@@ -23,6 +25,15 @@ class ProfileScreenRobolectricTest {
 
   @get:Rule
   val composeTestRule = createComposeRule()
+
+  @Test
+  fun `pickup opens only fixed Haven paths without account information`() {
+    val paths = mutableListOf<String>()
+    composeTestRule.setContent { HavenTheme { PickupPanel({}, { paths.add(it) }) } }
+    composeTestRule.onNodeWithTag("pickup_menu").performClick()
+    composeTestRule.onNodeWithTag("pickup_track").performClick()
+    assertEquals(listOf("/food/pickup", "/food/pickup/track"), paths)
+  }
 
   @Test
   fun `session manager handles sign in and display name formatting`() {

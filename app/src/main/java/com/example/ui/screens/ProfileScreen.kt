@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GridView
@@ -83,10 +84,11 @@ fun ProfileScreen(
   onOpenInquired: (() -> Unit)? = null
 ) {
   val context = LocalContext.current
+  var pickup by remember { mutableStateOf(false) }
   var appearance by remember { mutableStateOf(false) }
   var confirmSignOut by remember { mutableStateOf(false) }
-  DisposableEffect(appearance, confirmSignOut) {
-    onModalVisibilityChanged(appearance || confirmSignOut)
+  DisposableEffect(appearance, confirmSignOut, pickup) {
+    onModalVisibilityChanged(appearance || confirmSignOut || pickup)
     onDispose { onModalVisibilityChanged(false) }
   }
   val profile = state.profile
@@ -176,6 +178,11 @@ fun ProfileScreen(
           tag = "profile_link_following", enabled = hasProfile) {
           onOpenFollowing?.invoke() ?: onOpenWeb("/profile/following")
         }
+        if (com.example.BuildConfig.FOOD_PICKUP) {
+          ProfileRow("Food pickup", Icons.Outlined.Restaurant,
+            value = { ProfileCount("Menu and tracking") },
+            tag = "profile_link_food", enabled = true) { pickup = true }
+        }
         // Locally persisted appearance: always available, even before remote data.
         ProfileRow("Appearance", Icons.Outlined.Palette,
           value = { ProfileCount(ThemeManager.themeMode.title) },
@@ -214,6 +221,7 @@ fun ProfileScreen(
     }
   }
   val themeRepo = remember(context) { HavenThemePreferencesRepository.getInstance(context) }
+  if (pickup) PickupPanel(onDismiss = { pickup = false }, onOpenWeb = onOpenWeb)
   if (appearance) AlertDialog(
     onDismissRequest = { appearance = false },
     title = {
@@ -310,4 +318,29 @@ private fun ProfileRow(
     value()
     Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, tint = HavenColors.TextSecondary, modifier = Modifier.size(16.dp))
   }
+}
+
+@Composable
+internal fun PickupPanel(onDismiss: () -> Unit, onOpenWeb: (String) -> Unit) {
+  fun open(path: String) {
+    onDismiss()
+    onOpenWeb(path)
+  }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Food pickup", color = HavenColors.TextPrimary) },
+    text = {
+      Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Choose items and check prices, collection times and the pickup point. Ordering is not open yet.")
+        TextButton(onClick = { open("/food/pickup") }, modifier = Modifier.testTag("pickup_menu")) {
+          Text("Browse pickup menu")
+        }
+        Text("Already have a checkout reference? Sign in to Haven in your browser with the same account.")
+        TextButton(onClick = { open("/food/pickup/track") }, modifier = Modifier.testTag("pickup_track")) {
+          Text("Track a pickup")
+        }
+      }
+    },
+    confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
+  )
 }
