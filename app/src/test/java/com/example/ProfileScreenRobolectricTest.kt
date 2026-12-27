@@ -4,6 +4,9 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
+import com.example.ui.screens.parsePickup
+import com.example.ui.screens.review
+import org.json.JSONObject
 import com.example.ui.components.OfferCardSkeleton
 import com.example.ui.components.OffersGridSkeleton
 import com.example.ui.model.SessionManager
@@ -27,12 +30,30 @@ class ProfileScreenRobolectricTest {
   val composeTestRule = createComposeRule()
 
   @Test
+  fun `pickup requires unchanged terms and matching basket arithmetic`() {
+    val data = JSONObject("""{
+      "branchId":"main","currency":"NGN",
+      "fulfilment":{"method":"pickup","responsible":"buyer","feeMinor":0,"place":"Gate A",
+        "start":"2030-01-01T10:00:00Z","end":"2099-01-01T11:00:00Z"},
+      "items":[{"itemId":"a","name":"Rice","priceMinor":12505}],
+      "lines":[{"itemId":"a","name":"Rice","quantity":2,"unitMinor":12505,"amountMinor":25010}],
+      "totalMinor":25010
+    }""")
+    val menu = parsePickup(data)
+    val basket = mapOf("a" to 2)
+    assertEquals(25010L, menu.review(data, basket))
+    assertTrue(runCatching { menu.review(data, mapOf("a" to 1)) }.isFailure)
+    assertTrue(runCatching { menu.review(data.put("totalMinor", 1), basket) }.isFailure)
+    data.put("totalMinor", 25010).getJSONObject("fulfilment").put("place", "Gate B")
+    assertTrue(runCatching { menu.review(data, basket) }.isFailure)
+  }
+
+  @Test
   fun `pickup opens only fixed Haven paths without account information`() {
     val paths = mutableListOf<String>()
     composeTestRule.setContent { HavenTheme { PickupPanel({}, { paths.add(it) }) } }
-    composeTestRule.onNodeWithTag("pickup_menu").performClick()
     composeTestRule.onNodeWithTag("pickup_track").performClick()
-    assertEquals(listOf("/food/pickup", "/food/pickup/track"), paths)
+    assertEquals(listOf("/food/pickup/track"), paths)
   }
 
   @Test

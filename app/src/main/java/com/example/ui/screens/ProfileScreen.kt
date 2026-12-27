@@ -322,6 +322,11 @@ private fun ProfileRow(
 
 @Composable
 internal fun PickupPanel(onDismiss: () -> Unit, onOpenWeb: (String) -> Unit) {
+  var browsing by remember { mutableStateOf(false) }
+  if (browsing) {
+    PickupBasket(close = { browsing = false })
+    return
+  }
   fun open(path: String) {
     onDismiss()
     onOpenWeb(path)
@@ -332,7 +337,7 @@ internal fun PickupPanel(onDismiss: () -> Unit, onOpenWeb: (String) -> Unit) {
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Choose items and check prices, collection times and the pickup point. Ordering is not open yet.")
-        TextButton(onClick = { open("/food/pickup") }, modifier = Modifier.testTag("pickup_menu")) {
+        TextButton(onClick = { browsing = true }, modifier = Modifier.testTag("pickup_menu")) {
           Text("Browse pickup menu")
         }
         Text("Already have a checkout reference? Sign in to Haven in your browser with the same account.")
