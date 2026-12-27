@@ -43,6 +43,13 @@ internal fun PickupTracking(close: () -> Unit) {
   val context = LocalContext.current.applicationContext
   val scope = rememberCoroutineScope()
   var reference by remember { mutableStateOf("") }
+  LaunchedEffect(Unit) {
+    val actor = com.example.ui.model.SessionManager.session.value.personId ?: return@LaunchedEffect
+    val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+      runCatching { referenceFile(context, actor).readFully().decodeToString() }.getOrNull()
+    }
+    if (reference.isEmpty() && saved != null && referencePattern.matches(saved)) reference = saved
+  }
   var message by remember { mutableStateOf("") }
   var busy by remember { mutableStateOf(false) }
   AlertDialog(onDismissRequest = close, title = { Text("Track a pickup") }, text = {

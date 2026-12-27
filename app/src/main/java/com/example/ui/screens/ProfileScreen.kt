@@ -32,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -221,7 +222,10 @@ fun ProfileScreen(
     }
   }
   val themeRepo = remember(context) { HavenThemePreferencesRepository.getInstance(context) }
-  if (pickup) PickupPanel(onDismiss = { pickup = false })
+  if (pickup) {
+    val account = com.example.ui.model.SessionManager.session.collectAsState()
+    androidx.compose.runtime.key(account.value.personId) { PickupPanel(onDismiss = { pickup = false }) }
+  }
   if (appearance) AlertDialog(
     onDismissRequest = { appearance = false },
     title = {
@@ -337,7 +341,7 @@ internal fun PickupPanel(onDismiss: () -> Unit) {
     title = { Text("Food pickup", color = HavenColors.TextPrimary) },
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Choose items and check prices, collection times and the pickup point. Ordering is not open yet.")
+        Text("Choose items and check prices, collection times and the pickup point.")
         TextButton(onClick = { browsing = true }, modifier = Modifier.testTag("pickup_menu")) {
           Text("Browse pickup menu")
         }

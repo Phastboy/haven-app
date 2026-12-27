@@ -6,6 +6,7 @@ import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
 import com.example.ui.screens.pickupMessage
 import com.example.ui.screens.parsePickup
+import com.example.ui.screens.checkedReview
 import com.example.ui.screens.review
 import org.json.JSONObject
 import com.example.ui.components.OfferCardSkeleton
@@ -43,6 +44,15 @@ class ProfileScreenRobolectricTest {
     val menu = parsePickup(data)
     val basket = mapOf("a" to 2)
     assertEquals(25010L, menu.review(data, basket))
+    val id = java.util.UUID.randomUUID().toString()
+    val reviewed = menu.checkedReview(JSONObject().put("requestId", id).put("review", "proof").put("quote", data), basket)
+    val confirmation = JSONObject(reviewed.confirmation())
+    assertTrue(confirmation.getBoolean("agree"))
+    assertEquals("proof", confirmation.getString("review"))
+    assertEquals(2, confirmation.length())
+    val response = JSONObject().put("state", "ordered").put("requestId", id)
+    assertTrue(reviewed.matches(response))
+    assertFalse(reviewed.matches(response.put("requestId", "other")))
     assertTrue(runCatching { menu.review(data, mapOf("a" to 1)) }.isFailure)
     assertTrue(runCatching { menu.review(data.put("totalMinor", 1), basket) }.isFailure)
     data.put("totalMinor", 25010).getJSONObject("fulfilment").put("place", "Gate B")

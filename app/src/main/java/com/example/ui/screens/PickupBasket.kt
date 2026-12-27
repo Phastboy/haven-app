@@ -65,7 +65,7 @@ internal fun PickupMenu.review(data: JSONObject, counts: Map<String, Int>): Long
   return total
 }
 
-private fun price(minor: Long) = "₦" + BigDecimal.valueOf(minor, 2).toPlainString()
+internal fun price(minor: Long) = "₦" + BigDecimal.valueOf(minor, 2).toPlainString()
 
 private suspend fun fetchPickup(body: String?): JSONObject {
   val action = if (body == null) "menu" else "quote"
@@ -77,6 +77,10 @@ private suspend fun fetchPickup(body: String?): JSONObject {
 
 @Composable
 internal fun PickupBasket(close: () -> Unit, fetch: suspend (String?) -> JSONObject = ::fetchPickup) {
+  val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+  val actor = com.example.ui.model.SessionManager.session.value.personId
+  val ordering = com.example.BuildConfig.FOOD_ORDERING && actor != null
+  var review by remember { mutableStateOf<PickupReview?>(null) }
   val scope = rememberCoroutineScope()
   var menu by remember { mutableStateOf<PickupMenu?>(null) }
   var counts by remember { mutableStateOf(emptyMap<String, Int>()) }
@@ -98,7 +102,9 @@ internal fun PickupBasket(close: () -> Unit, fetch: suspend (String?) -> JSONObj
             lines.put(JSONObject().put("itemId", id).put("quantity", count))
           }
           val body = JSONObject().put("branchId", current.branch).put("lines", lines)
-          total = current.review(fetch(body.toString()), counts)
+          if (ordering && actor != null) {
+            review = current.checkedReview(checkoutRequest(context, actor, "review", body.toString()), counts)
+          } else total = current.review(fetch(body.toString()), counts)
         }
       } catch (cancel: CancellationException) {
         throw cancel
@@ -112,13 +118,19 @@ internal fun PickupBasket(close: () -> Unit, fetch: suspend (String?) -> JSONObj
   LaunchedEffect(Unit) { load(null) }
   val current = menu
   val time = remember { DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH).withZone(ZoneId.of("Africa/Lagos")) }
+  val checked = review
+  if (checked != null && current != null && actor != null) {
+    PickupConfirmation(actor, checked, current, counts,
+      "${time.format(current.start)} – ${time.format(current.end)} (Lagos time)", { review = null }, close)
+    return
+  }
   AlertDialog(onDismissRequest = close, title = { Text("Pickup menu") }, text = {
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       if (current != null) {
         item {
           Text("Free pickup · ${current.place}")
           Text("${time.format(current.start)} – ${time.format(current.end)} (Lagos time)")
-          Text("Estimate only. Ordering is not open yet.")
+          if (!ordering) Text("Estimate only. Ordering is not open yet.")
         }
         items(current.dishes, key = { it.id }) { dish ->
           val qty = counts[dish.id] ?: 0
@@ -144,7 +156,7 @@ internal fun PickupBasket(close: () -> Unit, fetch: suspend (String?) -> JSONObj
       total?.let { Text("Pickup total · ${price(it)}") }
       if (failed) TextButton(onClick = { load(null) }) { Text("Reload menu") }
       else if (current != null) Button(enabled = !busy && counts.isNotEmpty(),
-        onClick = { load(current) }, modifier = Modifier.testTag("pickup_quote")) { Text("Check total") }
+        onClick = { load(current) }, modifier = Modifier.testTag("pickup_quote")) { Text(if (ordering) "Review pickup" else "Check total") }
     }
   }, dismissButton = { TextButton(onClick = close) { Text("Back") } })
 }
