@@ -78,7 +78,7 @@ private suspend fun fetchPickup(body: String?): JSONObject {
 @Composable
 internal fun PickupBasket(close: () -> Unit, fetch: suspend (String?) -> JSONObject = ::fetchPickup) {
   val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
-  val actor = com.example.ui.model.SessionManager.session.value.personId
+  val actor = com.example.ui.model.SessionManager.session.collectAsState().value.personId
   val ordering = com.example.BuildConfig.FOOD_ORDERING && actor != null
   var review by remember { mutableStateOf<PickupReview?>(null) }
   val scope = rememberCoroutineScope()
