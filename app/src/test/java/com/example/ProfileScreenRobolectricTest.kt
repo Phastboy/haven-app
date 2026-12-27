@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
+import com.example.ui.screens.pickupMessage
 import com.example.ui.screens.parsePickup
 import com.example.ui.screens.review
 import org.json.JSONObject
@@ -49,11 +50,14 @@ class ProfileScreenRobolectricTest {
   }
 
   @Test
-  fun `pickup opens only fixed Haven paths without account information`() {
-    val paths = mutableListOf<String>()
-    composeTestRule.setContent { HavenTheme { PickupPanel({}, { paths.add(it) }) } }
+  fun `tracking opens natively and never treats placement alone as readiness`() {
+    composeTestRule.setContent { HavenTheme { PickupPanel {} } }
     composeTestRule.onNodeWithTag("pickup_track").performClick()
-    assertEquals(listOf("/food/pickup/track"), paths)
+    composeTestRule.onNodeWithTag("pickup_reference").assertExists()
+    val order = JSONObject().put("state", "ordered")
+    assertTrue(runCatching { pickupMessage(order) }.isFailure)
+    assertTrue(pickupMessage(order.put("orderStatus", "ready")).startsWith("Ready for pickup"))
+    assertEquals("Order cancelled.", pickupMessage(order.put("orderStatus", "cancelled")))
   }
 
   @Test

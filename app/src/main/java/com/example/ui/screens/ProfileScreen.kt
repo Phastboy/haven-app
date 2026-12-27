@@ -221,7 +221,7 @@ fun ProfileScreen(
     }
   }
   val themeRepo = remember(context) { HavenThemePreferencesRepository.getInstance(context) }
-  if (pickup) PickupPanel(onDismiss = { pickup = false }, onOpenWeb = onOpenWeb)
+  if (pickup) PickupPanel(onDismiss = { pickup = false })
   if (appearance) AlertDialog(
     onDismissRequest = { appearance = false },
     title = {
@@ -321,15 +321,16 @@ private fun ProfileRow(
 }
 
 @Composable
-internal fun PickupPanel(onDismiss: () -> Unit, onOpenWeb: (String) -> Unit) {
+internal fun PickupPanel(onDismiss: () -> Unit) {
+  var tracking by remember { mutableStateOf(false) }
   var browsing by remember { mutableStateOf(false) }
   if (browsing) {
     PickupBasket(close = { browsing = false })
     return
   }
-  fun open(path: String) {
-    onDismiss()
-    onOpenWeb(path)
+  if (tracking) {
+    PickupTracking { tracking = false }
+    return
   }
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -340,8 +341,8 @@ internal fun PickupPanel(onDismiss: () -> Unit, onOpenWeb: (String) -> Unit) {
         TextButton(onClick = { browsing = true }, modifier = Modifier.testTag("pickup_menu")) {
           Text("Browse pickup menu")
         }
-        Text("Already have a checkout reference? Sign in to Haven in your browser with the same account.")
-        TextButton(onClick = { open("/food/pickup/track") }, modifier = Modifier.testTag("pickup_track")) {
+        Text("Already have a checkout reference? Check progress with the account you used at checkout.")
+        TextButton(onClick = { tracking = true }, modifier = Modifier.testTag("pickup_track")) {
           Text("Track a pickup")
         }
       }
