@@ -38,6 +38,12 @@ internal fun pickupMessage(data: JSONObject): String = when (data.getString("sta
   else -> error("Unknown attempt")
 }
 
+internal fun pickupCancelProof(data: JSONObject): String? =
+  (data.opt("cancelProof") as? String)?.takeIf {
+    data.optString("state") == "ordered" && data.optString("orderStatus") == "pending" &&
+      it.matches(Regex("[0-9]{13}[.][A-Za-z0-9_-]{43}"))
+  }
+
 @Composable
 internal fun PickupTracking(close: () -> Unit) {
   val context = LocalContext.current.applicationContext
@@ -52,6 +58,49 @@ internal fun PickupTracking(close: () -> Unit) {
   }
   var message by remember { mutableStateOf("") }
   var busy by remember { mutableStateOf(false) }
+  var proof by remember(reference) { mutableStateOf<String?>(null) }
+  var confirming by remember(reference) { mutableStateOf(false) }
+  if (confirming) {
+    AlertDialog(onDismissRequest = { confirming = false },
+      title = { Text("Cancel this pickup?") },
+      text = { Text("Checkout reference: $reference. You can only cancel before the kitchen accepts.") },
+      dismissButton = { TextButton(onClick = { confirming = false }) { Text("Keep order") } },
+      confirmButton = {
+        Button(onClick = {
+          val consent = proof ?: return@Button
+          confirming = false
+          proof = null
+          busy = true
+          message = "Requesting cancellation…"
+          val uncertain = "Couldn’t confirm cancellation. Refresh status to check your order."
+          scope.launch {
+            try {
+              val token = HavenAuthClient.shared(context).getValidAccessToken()
+              message = if (token == null) "Sign in again to check your pickup." else {
+                val payload = JSONObject().put("requestId", reference).put("cancelProof", consent).put("agree", true)
+                val (code, body) = HavenNetwork.shared.request("POST", "/api/v1/food/pickup/cancel", payload.toString(), token)
+                when (code) {
+                  200 -> {
+                    val data = JSONObject(body)
+                    if (data.optString("requestId") == reference && data.optString("orderStatus") == "cancelled")
+                      "Order cancelled." else uncertain
+                  }
+                  409 -> "The kitchen already accepted your order. Refresh status."
+                  else -> uncertain
+                }
+              }
+            } catch (cancel: CancellationException) {
+              throw cancel
+            } catch (_: Exception) {
+              message = uncertain
+            } finally {
+              busy = false
+            }
+          }
+        }) { Text("Confirm cancellation") }
+      })
+    return
+  }
   AlertDialog(onDismissRequest = close, title = { Text("Track a pickup") }, text = {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       OutlinedTextField(value = reference, enabled = !busy, singleLine = true,
@@ -61,11 +110,15 @@ internal fun PickupTracking(close: () -> Unit) {
           message = ""
         })
       Text("Use the 36-character reference from your pickup request.")
+      if (proof != null && !busy) {
+        TextButton(onClick = { confirming = true }) { Text("Cancel pickup") }
+      }
       if (message.isNotEmpty()) Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
   }, confirmButton = {
     Button(enabled = !busy && referencePattern.matches(reference), onClick = {
       busy = true
+      proof = null
       message = ""
       scope.launch {
         try {
@@ -74,7 +127,11 @@ internal fun PickupTracking(close: () -> Unit) {
             val (code, body) = HavenNetwork.shared.request("POST", "/api/v1/food/pickup/attempt",
               JSONObject().put("requestId", reference).toString(), token)
             when (code) {
-              200 -> pickupMessage(JSONObject(body))
+              200 -> {
+                val data = JSONObject(body)
+                if (com.example.BuildConfig.FOOD_ORDERING) proof = pickupCancelProof(data)
+                pickupMessage(data)
+              }
               401 -> "Sign in again to check your pickup."
               else -> "Tracking unavailable. Try again later."
             }

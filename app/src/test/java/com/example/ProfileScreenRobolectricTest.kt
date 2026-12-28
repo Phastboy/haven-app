@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
 import com.example.ui.screens.pickupMessage
+import com.example.ui.screens.pickupCancelProof
 import com.example.ui.screens.parsePickup
 import com.example.ui.screens.checkedReview
 import com.example.ui.screens.review
@@ -66,6 +67,11 @@ class ProfileScreenRobolectricTest {
     composeTestRule.onNodeWithTag("pickup_reference").assertExists()
     val order = JSONObject().put("state", "ordered")
     assertTrue(runCatching { pickupMessage(order) }.isFailure)
+    val proof = "1700000000000." + "a".repeat(43)
+    order.put("orderStatus", "pending")
+    assertTrue(pickupCancelProof(order) == null)
+    assertEquals(proof, pickupCancelProof(order.put("cancelProof", proof)))
+    assertTrue(pickupCancelProof(order.put("orderStatus", "accepted")) == null)
     assertTrue(pickupMessage(order.put("orderStatus", "ready")).startsWith("Ready for pickup"))
     assertEquals("Order cancelled.", pickupMessage(order.put("orderStatus", "cancelled")))
   }
