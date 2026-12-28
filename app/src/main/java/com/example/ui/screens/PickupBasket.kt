@@ -75,8 +75,23 @@ private suspend fun fetchPickup(body: String?): JSONObject {
   return JSONObject(json).getJSONObject(action)
 }
 
+internal fun PickupMenu.reorderCounts(previous: JSONObject): Map<String, Int> {
+  require(previous.getString("branchId") == branch)
+  val lines = previous.getJSONArray("lines")
+  require(lines.length() in 1..50)
+  return buildMap {
+    for (i in 0 until lines.length()) {
+      val line = lines.getJSONObject(i)
+      val id = line.text("itemId")
+      val qty = line.get("quantity") as Int
+      require(qty in 1..99 && dishes.any { it.id == id } && !containsKey(id))
+      put(id, qty)
+    }
+  }
+}
+
 @Composable
-internal fun PickupBasket(close: () -> Unit, fetch: suspend (String?) -> JSONObject = ::fetchPickup) {
+internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch: suspend (String?) -> JSONObject = ::fetchPickup) {
   val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
   val actor = com.example.ui.model.SessionManager.session.collectAsState().value.personId
   val ordering = com.example.BuildConfig.FOOD_ORDERING && actor != null
@@ -94,8 +109,9 @@ internal fun PickupBasket(close: () -> Unit, fetch: suspend (String?) -> JSONObj
     scope.launch {
       try {
         if (current == null) {
-          menu = parsePickup(fetch(null))
-          counts = emptyMap()
+          val fresh = parsePickup(fetch(null))
+          counts = previous?.let { fresh.reorderCounts(it) } ?: emptyMap()
+          menu = fresh
         } else {
           val lines = JSONArray()
           counts.forEach { (id, count) ->
@@ -128,6 +144,7 @@ internal fun PickupBasket(close: () -> Unit, fetch: suspend (String?) -> JSONObj
     LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
       if (current != null) {
         item {
+          if (previous != null) Text("Review current items, prices and pickup details before ordering again.")
           Text("Free pickup · ${current.place}")
           Text("${time.format(current.start)} – ${time.format(current.end)} (Lagos time)")
           if (!ordering) Text("Estimate only. Ordering is not open yet.")
@@ -152,7 +169,8 @@ internal fun PickupBasket(close: () -> Unit, fetch: suspend (String?) -> JSONObj
   }, confirmButton = {
     Column {
       if (busy) Text("Checking availability…")
-      if (failed) Text("Couldn’t verify this menu. Reload to check current prices and stock.")
+      if (failed && previous != null) Text("Couldn’t restore the full basket. Check availability or choose items from the menu.")
+      else if (failed) Text("Couldn’t verify this menu. Reload to check current prices and stock.")
       total?.let { Text("Pickup total · ${price(it)}") }
       if (failed) TextButton(onClick = { load(null) }) { Text("Reload menu") }
       else if (current != null) Button(enabled = !busy && counts.isNotEmpty(),

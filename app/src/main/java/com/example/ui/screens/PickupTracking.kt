@@ -73,6 +73,12 @@ internal fun PickupTracking(close: () -> Unit) {
   }
   var message by remember { mutableStateOf("") }
   var busy by remember { mutableStateOf(false) }
+  var previous by remember(reference) { mutableStateOf<JSONObject?>(null) }
+  var rebuilding by remember(reference) { mutableStateOf(false) }
+  if (rebuilding) {
+    PickupBasket(close = close, previous = previous)
+    return
+  }
   var proof by remember(reference) { mutableStateOf<String?>(null) }
   var confirming by remember(reference) { mutableStateOf(false) }
   if (confirming) {
@@ -125,6 +131,9 @@ internal fun PickupTracking(close: () -> Unit) {
           message = ""
         })
       Text("Use the 36-character reference from your pickup request.")
+      if (previous != null && !busy) {
+        TextButton(onClick = { rebuilding = true }) { Text("Order again") }
+      }
       if (proof != null && !busy) {
         TextButton(onClick = { confirming = true }) { Text("Cancel pickup") }
       }
@@ -133,6 +142,7 @@ internal fun PickupTracking(close: () -> Unit) {
   }, confirmButton = {
     Button(enabled = !busy && referencePattern.matches(reference), onClick = {
       busy = true
+      previous = null
       proof = null
       message = ""
       scope.launch {
@@ -145,6 +155,8 @@ internal fun PickupTracking(close: () -> Unit) {
               200 -> {
                 val data = JSONObject(body)
                 if (com.example.BuildConfig.FOOD_ORDERING) proof = pickupCancelProof(data)
+                if (com.example.BuildConfig.FOOD_ORDERING && data.optString("state") == "ordered" &&
+                  data.optString("orderStatus") == "collected") previous = data.optJSONObject("reorder")
                 pickupMessage(data)
               }
               401 -> "Sign in again to check your pickup."

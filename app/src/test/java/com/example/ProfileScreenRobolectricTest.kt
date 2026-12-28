@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
 import com.example.ui.screens.pickupMessage
+import com.example.ui.screens.reorderCounts
 import com.example.ui.screens.pickupCancelProof
 import com.example.ui.screens.parsePickup
 import com.example.ui.screens.checkedReview
@@ -44,6 +45,9 @@ class ProfileScreenRobolectricTest {
     }""")
     val menu = parsePickup(data)
     val basket = mapOf("a" to 2)
+    assertEquals(basket, menu.reorderCounts(data))
+    assertTrue(runCatching { menu.copy(branch = "other").reorderCounts(data) }.isFailure)
+    assertTrue(runCatching { menu.copy(dishes = emptyList()).reorderCounts(data) }.isFailure)
     assertEquals(25010L, menu.review(data, basket))
     val id = java.util.UUID.randomUUID().toString()
     val reviewed = menu.checkedReview(JSONObject().put("requestId", id).put("review", "proof").put("quote", data), basket)
