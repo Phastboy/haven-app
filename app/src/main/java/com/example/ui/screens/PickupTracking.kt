@@ -36,7 +36,10 @@ internal fun recentPickupChoices(data: JSONObject): List<Pair<String, String>> {
 }
 
 internal fun pickupMessage(data: JSONObject): String {
-  val status = pickupStatusMessage(data) + reportSummary(data)
+  val refund = data.opt("refundRequired") == true
+  val refundMessage = "This test payment needs a sandbox refund. Keep your checkout reference."
+  if (refund && data.optString("state") == "unknown") return refundMessage
+  val status = pickupStatusMessage(data) + reportSummary(data) + if (refund) "\n$refundMessage" else ""
   if (data.optString("state") != "ordered" ||
     data.optString("orderStatus") !in setOf("pending", "accepted", "ready")) return status
   val pickup = data.optJSONObject("pickup") ?: return status

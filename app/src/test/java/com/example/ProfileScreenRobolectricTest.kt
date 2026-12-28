@@ -68,6 +68,17 @@ class ProfileScreenRobolectricTest {
   }
 
   @Test
+  fun `refund requirement remains separate from pickup progress`() {
+    val data = JSONObject().put("state", "unknown").put("refundRequired", true)
+    assertEquals("This test payment needs a sandbox refund. Keep your checkout reference.", pickupMessage(data))
+    data.put("state", "ordered").put("orderStatus", "collected")
+    assertTrue(pickupMessage(data).startsWith("Collection confirmed."))
+    assertTrue(pickupMessage(data).contains("needs a sandbox refund"))
+    data.put("refundRequired", "true")
+    assertEquals("Collection confirmed.", pickupMessage(data))
+  }
+
+  @Test
   fun `recent pickups preserve references and display Lagos time across midnight`() {
     val id = "11111111-1111-4111-8111-111111111111"
     val row = JSONObject().put("requestId", id).put("orderedAt", "2030-01-01T23:30:00.000Z")
