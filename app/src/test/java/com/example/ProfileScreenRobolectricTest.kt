@@ -8,6 +8,7 @@ import com.example.ui.screens.pickupMessage
 import com.example.ui.screens.pickupReportOptions
 import com.example.ui.screens.reorderCounts
 import com.example.ui.screens.pickupCancelProof
+import com.example.ui.screens.pickupCollectProof
 import com.example.ui.screens.parsePickup
 import com.example.ui.screens.checkedReview
 import com.example.ui.screens.review
@@ -77,6 +78,9 @@ class ProfileScreenRobolectricTest {
     assertTrue(pickupCancelProof(order) == null)
     assertEquals(proof, pickupCancelProof(order.put("cancelProof", proof)))
     assertTrue(pickupCancelProof(order.put("orderStatus", "accepted")) == null)
+    assertTrue(pickupCollectProof(order.put("collectProof", proof)) == null)
+    assertEquals(proof, pickupCollectProof(order.put("orderStatus", "ready")))
+    assertTrue(pickupCancelProof(order) == null)
     assertTrue(pickupMessage(order.put("orderStatus", "ready")).startsWith("Ready for pickup"))
     order.put("pickup", JSONObject().put("place", "Gate A")
       .put("start", "2030-01-01T23:30:00Z").put("end", "2030-01-02T00:30:00Z"))

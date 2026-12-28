@@ -89,6 +89,12 @@ internal fun pickupCancelProof(data: JSONObject): String? =
       it.matches(Regex("[0-9]{13}[.][A-Za-z0-9_-]{43}"))
   }
 
+internal fun pickupCollectProof(data: JSONObject): String? =
+  (data.opt("collectProof") as? String)?.takeIf {
+    data.optString("state") == "ordered" && data.optString("orderStatus") == "ready" &&
+      it.matches(Regex("[0-9]{13}[.][A-Za-z0-9_-]{43}"))
+  }
+
 @Composable
 internal fun PickupTracking(close: () -> Unit) {
   val context = LocalContext.current.applicationContext
@@ -109,6 +115,7 @@ internal fun PickupTracking(close: () -> Unit) {
     PickupBasket(close = close, previous = previous)
     return
   }
+  var collecting by remember(reference) { mutableStateOf(false) }
   var proof by remember(reference) { mutableStateOf<String?>(null) }
   var report by remember(reference) { mutableStateOf<JSONObject?>(null) }
   var choosing by remember(reference) { mutableStateOf(false) }
@@ -163,9 +170,9 @@ internal fun PickupTracking(close: () -> Unit) {
   var confirming by remember(reference) { mutableStateOf(false) }
   if (confirming) {
     AlertDialog(onDismissRequest = { confirming = false },
-      title = { Text("Cancel this pickup?") },
-      text = { Text("Checkout reference: $reference. You can only cancel before the kitchen accepts.") },
-      dismissButton = { TextButton(onClick = { confirming = false }) { Text("Keep order") } },
+      title = { Text(if (collecting) "Received your order?" else "Cancel this pickup?") },
+      text = { Text(if (collecting) "Only confirm after you receive the food for $reference." else "Checkout reference: $reference. You can only cancel before the kitchen accepts.") },
+      dismissButton = { TextButton(onClick = { confirming = false }) { Text(if (collecting) "Not yet" else "Keep order") } },
       confirmButton = {
         Button(onClick = {
           val consent = proof ?: return@Button
@@ -173,21 +180,25 @@ internal fun PickupTracking(close: () -> Unit) {
           report = null
           proof = null
           busy = true
-          message = "Requesting cancellation…"
-          val uncertain = "Couldn’t confirm cancellation. Refresh status to check your order."
+          val collection = collecting
+          val action = if (collection) "collect" else "cancel"
+          val expected = if (collection) "collected" else "cancelled"
+          message = if (collection) "Confirming collection…" else "Requesting cancellation…"
+          val uncertain = "Couldn’t confirm the update. Refresh status to check your order."
           scope.launch {
             try {
               val token = HavenAuthClient.shared(context).getValidAccessToken()
               message = if (token == null) "Sign in again to check your pickup." else {
-                val payload = JSONObject().put("requestId", reference).put("cancelProof", consent).put("agree", true)
-                val (code, body) = HavenNetwork.shared.request("POST", "/api/v1/food/pickup/cancel", payload.toString(), token)
+                val payload = JSONObject().put("requestId", reference).put("${action}Proof", consent).put("agree", true)
+                val (code, body) = HavenNetwork.shared.request("POST", "/api/v1/food/pickup/$action", payload.toString(), token)
                 when (code) {
                   200 -> {
                     val data = JSONObject(body)
-                    if (data.optString("requestId") == reference && data.optString("orderStatus") == "cancelled")
-                      "Order cancelled." else uncertain
+                    if (data.optString("requestId") == reference && data.optString("orderStatus") == expected) {
+                      if (collection) "Collection confirmed." else "Order cancelled."
+                    } else uncertain
                   }
-                  409 -> "The kitchen already accepted your order. Refresh status."
+                  409 -> if (collection) "Check the pickup window and refresh status." else "The kitchen already accepted your order. Refresh status."
                   else -> uncertain
                 }
               }
@@ -199,7 +210,7 @@ internal fun PickupTracking(close: () -> Unit) {
               busy = false
             }
           }
-        }) { Text("Confirm cancellation") }
+        }) { Text(if (collecting) "Confirm collection" else "Confirm cancellation") }
       })
     return
   }
@@ -219,7 +230,7 @@ internal fun PickupTracking(close: () -> Unit) {
         TextButton(onClick = { rebuilding = true }) { Text("Order again") }
       }
       if (proof != null && !busy) {
-        TextButton(onClick = { confirming = true }) { Text("Cancel pickup") }
+        TextButton(onClick = { confirming = true }) { Text(if (collecting) "I received my order" else "Cancel pickup") }
       }
       if (message.isNotEmpty()) Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     }
@@ -239,7 +250,11 @@ internal fun PickupTracking(close: () -> Unit) {
             when (code) {
               200 -> {
                 val data = JSONObject(body)
-                if (com.example.BuildConfig.FOOD_ORDERING) proof = pickupCancelProof(data)
+                if (com.example.BuildConfig.FOOD_ORDERING) {
+                  val receipt = pickupCollectProof(data)
+                  collecting = receipt != null
+                  proof = receipt ?: pickupCancelProof(data)
+                }
                 if (com.example.BuildConfig.FOOD_ORDERING && data.optString("state") == "ordered" &&
                   data.optString("orderStatus") == "collected") previous = data.optJSONObject("reorder")
                 val status = pickupMessage(data)
