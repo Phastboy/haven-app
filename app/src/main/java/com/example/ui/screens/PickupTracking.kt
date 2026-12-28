@@ -76,6 +76,13 @@ private fun pickupStatusMessage(data: JSONObject): String = when (data.getString
   else -> error("Unknown attempt")
 }
 
+internal fun pickupReportOptions(data: JSONObject): Map<String, String> {
+  if (data.optString("state") != "ordered" || data.optString("reportProof").isBlank()) return emptyMap()
+  val reports = data.optJSONArray("reports") ?: return reportLabels
+  val sent = (0 until reports.length()).map { reports.optJSONObject(it)?.optString("category") }
+  return reportLabels.filterKeys { it !in sent }
+}
+
 internal fun pickupCancelProof(data: JSONObject): String? =
   (data.opt("cancelProof") as? String)?.takeIf {
     data.optString("state") == "ordered" && data.optString("orderStatus") == "pending" &&
@@ -103,6 +110,56 @@ internal fun PickupTracking(close: () -> Unit) {
     return
   }
   var proof by remember(reference) { mutableStateOf<String?>(null) }
+  var report by remember(reference) { mutableStateOf<JSONObject?>(null) }
+  var choosing by remember(reference) { mutableStateOf(false) }
+  var category by remember(reference) { mutableStateOf("") }
+  if (choosing) {
+    val dismiss = { choosing = false }
+    AlertDialog(onDismissRequest = dismiss, title = { Text("Report a pickup issue") },
+      text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+          Text("Send one category to the merchant for $reference. This won’t cancel or refund the order.")
+          report?.let { data ->
+            pickupReportOptions(data).forEach { (key, label) ->
+              TextButton(onClick = { category = key }) { Text(if (category == key) "Selected: $label" else label) }
+            }
+          }
+        }
+      },
+      dismissButton = { TextButton(onClick = dismiss) { Text("Back") } },
+      confirmButton = {
+        Button(enabled = category.isNotEmpty(), onClick = {
+          val consent = report?.optString("reportProof") ?: return@Button
+          val selected = category
+          report = null
+          choosing = false
+          proof = null
+          previous = null
+          busy = true
+          message = "Sending report…"
+          val uncertain = "Couldn’t confirm the report. Refresh status before trying again."
+          scope.launch {
+            try {
+              val token = HavenAuthClient.shared(context).getValidAccessToken()
+              message = if (token == null) "Sign in again to report an issue." else {
+                val payload = JSONObject().put("requestId", reference).put("category", selected)
+                  .put("reportProof", consent).put("agree", true)
+                val (code, body) = HavenNetwork.shared.request("POST", "/api/v1/food/pickup/report", payload.toString(), token)
+                if (code == 200 && JSONObject(body).optString("category") == selected)
+                  "Report recorded. Refresh status to check merchant acknowledgement." else uncertain
+              }
+            } catch (cancel: CancellationException) {
+              throw cancel
+            } catch (_: Exception) {
+              message = uncertain
+            } finally {
+              busy = false
+            }
+          }
+        }) { Text("Send report") }
+      })
+    return
+  }
   var confirming by remember(reference) { mutableStateOf(false) }
   if (confirming) {
     AlertDialog(onDismissRequest = { confirming = false },
@@ -113,6 +170,7 @@ internal fun PickupTracking(close: () -> Unit) {
         Button(onClick = {
           val consent = proof ?: return@Button
           confirming = false
+          report = null
           proof = null
           busy = true
           message = "Requesting cancellation…"
@@ -154,6 +212,9 @@ internal fun PickupTracking(close: () -> Unit) {
           message = ""
         })
       Text("Use the 36-character reference from your pickup request.")
+      if (report != null && !busy) {
+        TextButton(onClick = { category = ""; choosing = true }) { Text("Report an issue") }
+      }
       if (previous != null && !busy) {
         TextButton(onClick = { rebuilding = true }) { Text("Order again") }
       }
@@ -165,6 +226,7 @@ internal fun PickupTracking(close: () -> Unit) {
   }, confirmButton = {
     Button(enabled = !busy && referencePattern.matches(reference), onClick = {
       busy = true
+      report = null
       previous = null
       proof = null
       message = ""
@@ -180,7 +242,9 @@ internal fun PickupTracking(close: () -> Unit) {
                 if (com.example.BuildConfig.FOOD_ORDERING) proof = pickupCancelProof(data)
                 if (com.example.BuildConfig.FOOD_ORDERING && data.optString("state") == "ordered" &&
                   data.optString("orderStatus") == "collected") previous = data.optJSONObject("reorder")
-                pickupMessage(data)
+                val status = pickupMessage(data)
+                if (com.example.BuildConfig.FOOD_ORDERING && pickupReportOptions(data).isNotEmpty()) report = data
+                status
               }
               401 -> "Sign in again to check your pickup."
               else -> "Tracking unavailable. Try again later."

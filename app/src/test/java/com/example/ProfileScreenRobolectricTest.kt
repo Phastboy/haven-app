@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
 import com.example.ui.screens.pickupMessage
+import com.example.ui.screens.pickupReportOptions
 import com.example.ui.screens.reorderCounts
 import com.example.ui.screens.pickupCancelProof
 import com.example.ui.screens.parsePickup
@@ -89,6 +90,10 @@ class ProfileScreenRobolectricTest {
     val data = JSONObject().put("state", "ordered").put("orderStatus", "collected")
       .put("reports", org.json.JSONArray().put(report))
     assertTrue(pickupMessage(data).contains("Missing item report — awaiting merchant acknowledgement"))
+    assertTrue(pickupReportOptions(data).isEmpty())
+    data.put("reportProof", "test")
+    assertTrue("missing_item" !in pickupReportOptions(data))
+    assertTrue("quality" in pickupReportOptions(data))
     report.put("acknowledged", true)
     assertTrue(pickupMessage(data).contains("acknowledged by merchant"))
     report.put("acknowledged", "true")
