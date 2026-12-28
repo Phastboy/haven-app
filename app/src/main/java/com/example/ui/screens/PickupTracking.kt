@@ -20,7 +20,22 @@ import org.json.JSONObject
 
 private val referencePattern = Regex("[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
 
-internal fun pickupMessage(data: JSONObject): String = when (data.getString("state")) {
+private val pickupClock = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", java.util.Locale.ENGLISH)
+  .withZone(java.time.ZoneId.of("Africa/Lagos"))
+
+internal fun pickupMessage(data: JSONObject): String {
+  val status = pickupStatusMessage(data)
+  if (data.optString("state") != "ordered" ||
+    data.optString("orderStatus") !in setOf("pending", "accepted", "ready")) return status
+  val pickup = data.optJSONObject("pickup") ?: return status
+  val place = pickup.opt("place") as? String ?: return status
+  val start = runCatching { java.time.Instant.parse(pickup.getString("start")) }.getOrNull() ?: return status
+  val end = runCatching { java.time.Instant.parse(pickup.getString("end")) }.getOrNull() ?: return status
+  if (place.isBlank() || start >= end) return status
+  return "$status\nPickup at $place\n${pickupClock.format(start)} – ${pickupClock.format(end)} (Lagos time)"
+}
+
+private fun pickupStatusMessage(data: JSONObject): String = when (data.getString("state")) {
   "held" -> "Basket reserved. No order placed yet."
   "expired" -> "Reservation expired."
   "cancelled" -> "Reservation cancelled."
