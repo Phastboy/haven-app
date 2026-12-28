@@ -84,6 +84,20 @@ class ProfileScreenRobolectricTest {
   }
 
   @Test
+  fun `pickup reports distinguish receipt from resolution without trusting arbitrary labels`() {
+    val report = JSONObject().put("category", "missing_item").put("acknowledged", false)
+    val data = JSONObject().put("state", "ordered").put("orderStatus", "collected")
+      .put("reports", org.json.JSONArray().put(report))
+    assertTrue(pickupMessage(data).contains("Missing item report — awaiting merchant acknowledgement"))
+    report.put("acknowledged", true)
+    assertTrue(pickupMessage(data).contains("acknowledged by merchant"))
+    report.put("acknowledged", "true")
+    assertEquals("Collection confirmed.", pickupMessage(data))
+    report.put("category", "private").put("acknowledged", true)
+    assertEquals("Collection confirmed.", pickupMessage(data))
+  }
+
+  @Test
   fun `session manager handles sign in and display name formatting`() {
     SessionManager.signInPerson("person-1", "Adaeze Obi", "adaeze")
     val session = SessionManager.session.value

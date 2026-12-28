@@ -24,7 +24,7 @@ private val pickupClock = java.time.format.DateTimeFormatter.ofPattern("d MMM yy
   .withZone(java.time.ZoneId.of("Africa/Lagos"))
 
 internal fun pickupMessage(data: JSONObject): String {
-  val status = pickupStatusMessage(data)
+  val status = pickupStatusMessage(data) + reportSummary(data)
   if (data.optString("state") != "ordered" ||
     data.optString("orderStatus") !in setOf("pending", "accepted", "ready")) return status
   val pickup = data.optJSONObject("pickup") ?: return status
@@ -33,6 +33,29 @@ internal fun pickupMessage(data: JSONObject): String {
   val end = runCatching { java.time.Instant.parse(pickup.getString("end")) }.getOrNull() ?: return status
   if (place.isBlank() || start >= end) return status
   return "$status\nPickup at $place\n${pickupClock.format(start)} – ${pickupClock.format(end)} (Lagos time)"
+}
+
+private val reportLabels = mapOf(
+  "late" to "Late pickup", "pickup_location" to "Pickup location",
+  "missing_item" to "Missing item", "wrong_item" to "Wrong item", "quality" to "Food quality",
+)
+
+private fun reportSummary(data: JSONObject): String {
+  if (data.optString("state") != "ordered") return ""
+  val reports = data.optJSONArray("reports") ?: return ""
+  if (reports.length() !in 1..reportLabels.size) return ""
+  val seen = mutableSetOf<String>()
+  return buildString {
+    for (index in 0 until reports.length()) {
+      val report = reports.optJSONObject(index) ?: return ""
+      val label = reportLabels[report.optString("category")] ?: return ""
+      if (!seen.add(label)) return ""
+      val acknowledged = report.opt("acknowledged") as? Boolean ?: return ""
+      append("\n$label report — ")
+      append(if (acknowledged) "acknowledged by merchant" else "awaiting merchant acknowledgement")
+    }
+    append("\nAcknowledgement confirms receipt only.")
+  }
 }
 
 private fun pickupStatusMessage(data: JSONObject): String = when (data.getString("state")) {
