@@ -23,6 +23,18 @@ private val referencePattern = Regex("[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a
 private val pickupClock = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", java.util.Locale.ENGLISH)
   .withZone(java.time.ZoneId.of("Africa/Lagos"))
 
+internal fun recentPickupChoices(data: JSONObject): List<Pair<String, String>> {
+  val rows = data.getJSONArray("orders")
+  require(rows.length() <= 20)
+  return List(rows.length()) { index ->
+    val row = rows.getJSONObject(index)
+    val id = row.getString("requestId")
+    require(referencePattern.matches(id))
+    val time = pickupClock.format(java.time.Instant.parse(row.getString("orderedAt")))
+    id to "$time · ${id.takeLast(8)}"
+  }
+}
+
 internal fun pickupMessage(data: JSONObject): String {
   val status = pickupStatusMessage(data) + reportSummary(data)
   if (data.optString("state") != "ordered" ||
@@ -97,7 +109,16 @@ internal fun pickupCollectProof(data: JSONObject): String? =
 
 @Composable
 internal fun PickupTracking(close: () -> Unit) {
+  val session by com.example.ui.model.SessionManager.session.collectAsState()
+  key(session.personId) { PickupTrackingContent(close) }
+}
+
+@Composable
+private fun PickupTrackingContent(close: () -> Unit) {
   val context = LocalContext.current.applicationContext
+  var choices by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+  var history by remember { mutableStateOf("") }
+  var loading by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
   var reference by remember { mutableStateOf("") }
   LaunchedEffect(Unit) {
@@ -233,6 +254,43 @@ internal fun PickupTracking(close: () -> Unit) {
         TextButton(onClick = { confirming = true }) { Text(if (collecting) "I received my order" else "Cancel pickup") }
       }
       if (message.isNotEmpty()) Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+      TextButton(enabled = !busy && !loading, onClick = {
+        loading = true
+        choices = emptyList()
+        history = "Loading recent orders…"
+        scope.launch {
+          try {
+            val token = HavenAuthClient.shared(context).getValidAccessToken()
+            if (token == null) {
+              history = "Sign in again to see recent orders."
+              return@launch
+            }
+            val (code, body) = HavenNetwork.shared.request("GET", "/api/v1/food/pickup/recent", bearer = token)
+            check(code == 200)
+            choices = recentPickupChoices(JSONObject(body))
+            history = if (choices.isEmpty()) "No orders at this branch yet."
+              else "Choose an order, then check status. Times are in Lagos time."
+          } catch (cancel: CancellationException) {
+            throw cancel
+          } catch (_: Exception) {
+            history = "Recent orders unavailable. Use your checkout reference."
+          } finally {
+            loading = false
+          }
+        }
+      }) { Text("Recent pickup orders") }
+      if (history.isNotEmpty()) Text(history, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+      choices.forEach { (id, label) ->
+        TextButton(enabled = !busy, onClick = {
+          reference = id
+          message = ""
+          proof = null
+          report = null
+          previous = null
+          choices = emptyList()
+          history = "Selected $label"
+        }) { Text(label) }
+      }
     }
   }, confirmButton = {
     Button(enabled = !busy && referencePattern.matches(reference), onClick = {

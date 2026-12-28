@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
 import com.example.ui.screens.pickupMessage
+import com.example.ui.screens.recentPickupChoices
 import com.example.ui.screens.pickupReportOptions
 import com.example.ui.screens.reorderCounts
 import com.example.ui.screens.pickupCancelProof
@@ -64,6 +65,16 @@ class ProfileScreenRobolectricTest {
     assertTrue(runCatching { menu.review(data.put("totalMinor", 1), basket) }.isFailure)
     data.put("totalMinor", 25010).getJSONObject("fulfilment").put("place", "Gate B")
     assertTrue(runCatching { menu.review(data, basket) }.isFailure)
+  }
+
+  @Test
+  fun `recent pickups preserve references and display Lagos time across midnight`() {
+    val id = "11111111-1111-4111-8111-111111111111"
+    val row = JSONObject().put("requestId", id).put("orderedAt", "2030-01-01T23:30:00.000Z")
+    val data = JSONObject().put("orders", org.json.JSONArray().put(row))
+    assertEquals(listOf(id to "2 Jan 2030, 00:30 · 11111111"), recentPickupChoices(data))
+    row.put("requestId", "invalid")
+    assertTrue(runCatching { recentPickupChoices(data) }.isFailure)
   }
 
   @Test
