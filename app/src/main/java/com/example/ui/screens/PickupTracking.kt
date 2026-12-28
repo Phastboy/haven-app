@@ -260,28 +260,28 @@ private fun PickupTrackingContent(close: () -> Unit) {
       TextButton(enabled = !busy && !loading, onClick = {
         loading = true
         choices = emptyList()
-        history = "Loading recent orders…"
+        history = "Loading recent checkouts…"
         scope.launch {
           try {
             val token = HavenAuthClient.shared(context).getValidAccessToken()
             if (token == null) {
-              history = "Sign in again to see recent orders."
+              history = "Sign in again to see recent checkouts."
               return@launch
             }
             val (code, body) = HavenNetwork.shared.request("GET", "/api/v1/food/pickup/recent", bearer = token)
             check(code == 200)
             choices = recentPickupChoices(JSONObject(body))
-            history = if (choices.isEmpty()) "No orders at this branch yet."
-              else "Choose an order, then check status. Times are in Lagos time."
+            history = if (choices.isEmpty()) "No recent pickup checkouts at this branch."
+              else "Choose a checkout, then check status. Times are in Lagos time."
           } catch (cancel: CancellationException) {
             throw cancel
           } catch (_: Exception) {
-            history = "Recent orders unavailable. Use your checkout reference."
+            history = "Recent checkouts unavailable. Use your checkout reference."
           } finally {
             loading = false
           }
         }
-      }) { Text("Recent pickup orders") }
+      }) { Text("Recent pickup checkouts") }
       if (history.isNotEmpty()) Text(history, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
       choices.forEach { (id, label) ->
         TextButton(enabled = !busy, onClick = {
