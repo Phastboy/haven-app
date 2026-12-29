@@ -16,6 +16,7 @@ android {
     versionCode = 18
     versionName = "0.0.71"
     buildConfigField("boolean", "FOOD_PICKUP", (providers.gradleProperty("foodPickup").orNull == "true").toString())
+    buildConfigField("boolean", "FOOD_SANDBOX_PAYMENT", (providers.gradleProperty("foodSandboxPayment").orNull == "true").toString())
     buildConfigField("boolean", "FOOD_ORDERING", (providers.gradleProperty("foodOrdering").orNull == "true").toString())
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

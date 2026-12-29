@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.util.AtomicFile
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +27,14 @@ import org.json.JSONObject
 internal class PickupReview(val reference: String, private val proof: String, val total: Long) {
   fun confirmation() = JSONObject().put("review", proof).put("agree", true).toString()
   fun matches(data: JSONObject) = data.optString("state") == "ordered" && data.optString("requestId") == reference
+}
+
+internal fun sandboxCheckoutUrl(data: JSONObject, reference: String): Uri {
+  require(data.optString("state") == "checkout_ready" && data.optString("requestId") == reference)
+  val url = java.net.URI(data.getString("checkoutUrl"))
+  require(url.scheme == "https" && url.host == "checkout.paystack.com" &&
+    url.port in setOf(-1, 443) && url.rawUserInfo == null)
+  return Uri.parse(url.toASCIIString())
 }
 
 internal fun PickupMenu.checkedReview(data: JSONObject, counts: Map<String, Int>): PickupReview {
@@ -67,6 +77,8 @@ internal fun PickupConfirmation(actor: String, review: PickupReview, menu: Picku
   val scope = rememberCoroutineScope()
   var agreed by remember { mutableStateOf(false) }
   var started by remember { mutableStateOf(false) }
+  val sandbox = com.example.BuildConfig.FOOD_SANDBOX_PAYMENT
+  var checking by remember { mutableStateOf(false) }
   var result by remember { mutableStateOf<String?>(null) }
   val leave = if (started) close else edit
   AlertDialog(onDismissRequest = { if (!started || result != null) leave() },
@@ -79,9 +91,9 @@ internal fun PickupConfirmation(actor: String, review: PickupReview, menu: Picku
         Text("Total ${price(review.total)} · Free pickup")
         Text("Collect in person at ${menu.place}")
         Text(window)
-        Text("No payment is taken here.")
+        Text(if (sandbox) "Paystack test checkout. Use sandbox payment details." else "No payment is taken here.")
         SelectionContainer { Text("Checkout reference\n${review.reference}") }
-        if (started) Text(result ?: "Sending your order…")
+        if (started) Text(result ?: if (sandbox) "Preparing test payment…" else "Sending your order…")
         else Row {
           Checkbox(checked = agreed, onCheckedChange = { agreed = it })
           Text("I agree to the total, pickup point and collection time.")
@@ -95,17 +107,43 @@ internal fun PickupConfirmation(actor: String, review: PickupReview, menu: Picku
           scope.launch {
             try {
               retain(context, actor, review.reference)
-              val response = checkoutRequest(context, actor, "confirm", review.confirmation())
-              check(review.matches(response))
-              result = "Order placed. Track your pickup and wait for kitchen confirmation."
+              val response = checkoutRequest(context, actor, if (sandbox) "sandbox-start" else "confirm", review.confirmation())
+              if (sandbox) {
+                val url = sandboxCheckoutUrl(response, review.reference)
+                context.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                result = "Finish the test checkout in your browser, then check payment here."
+              } else {
+                check(review.matches(response))
+                result = "Order placed. Track your pickup and wait for kitchen confirmation."
+              }
             } catch (cancel: CancellationException) {
               throw cancel
             } catch (_: Exception) {
-              result = "Placement unconfirmed. Track this reference before ordering again."
+              result = if (sandbox) "Checkout unconfirmed. Check this reference before starting again." else "Placement unconfirmed. Track this reference before ordering again."
             }
           }
         }
-      }) { Text("Place pickup order") }
+      }) { Text(if (sandbox) "Continue to test payment" else "Place pickup order") }
+      else if (sandbox && result != null) Button(enabled = !checking, onClick = {
+        checking = true
+        scope.launch {
+          try {
+            val body = JSONObject().put("requestId", review.reference).toString()
+            val response = checkoutRequest(context, actor, "sandbox-payment-status", body)
+            result = when (response.optString("state")) {
+              "ordered" -> "Test payment verified. Track your pickup and wait for kitchen confirmation."
+              "refund_required" -> "This test payment needs a sandbox refund. Keep your checkout reference."
+              else -> "Test payment not verified yet. Check again before starting another checkout."
+            }
+          } catch (cancel: CancellationException) {
+            throw cancel
+          } catch (_: Exception) {
+            result = "Couldn’t check test payment. Keep your checkout reference and try again."
+          } finally {
+            checking = false
+          }
+        }
+      }) { Text(if (checking) "Checking…" else "Check test payment") }
     },
     dismissButton = {
       TextButton(enabled = !started || result != null, onClick = leave) { Text(if (started) "Close" else "Edit basket") }
