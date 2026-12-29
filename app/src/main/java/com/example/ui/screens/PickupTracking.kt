@@ -281,7 +281,7 @@ private fun PickupTrackingContent(close: () -> Unit) {
         TextButton(onClick = { confirming = true }) { Text(if (collecting) "I received my order" else "Cancel pickup") }
       }
       if (message.isNotEmpty()) Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-      TextButton(enabled = !busy && !loading, onClick = {
+      val loadHistory: (Boolean) -> Unit = { sandbox ->
         loading = true
         choices = emptyList()
         history = "Loading recent checkouts…"
@@ -292,10 +292,12 @@ private fun PickupTrackingContent(close: () -> Unit) {
               history = "Sign in again to see recent checkouts."
               return@launch
             }
-            val (code, body) = HavenNetwork.shared.request("GET", "/api/v1/food/pickup/recent", bearer = token)
+            val path = if (sandbox) "sandbox-recent" else "recent"
+            val (code, body) = HavenNetwork.shared.request("GET", "/api/v1/food/pickup/$path", bearer = token)
             check(code == 200)
             choices = recentPickupChoices(JSONObject(body))
             history = if (choices.isEmpty()) "No recent pickup checkouts at this branch."
+              else if (sandbox) "Choose a checkout, then check test payment. Times are in Lagos time."
               else "Choose a checkout, then check status. Times are in Lagos time."
           } catch (cancel: CancellationException) {
             throw cancel
@@ -305,7 +307,11 @@ private fun PickupTrackingContent(close: () -> Unit) {
             loading = false
           }
         }
-      }) { Text("Recent pickup checkouts") }
+      }
+      TextButton(enabled = !busy && !loading, onClick = { loadHistory(false) }) { Text("Recent pickup checkouts") }
+      if (com.example.BuildConfig.FOOD_SANDBOX_PAYMENT) {
+        TextButton(enabled = !busy && !loading, onClick = { loadHistory(true) }) { Text("Find a sandbox checkout") }
+      }
       if (history.isNotEmpty()) Text(history, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
       choices.forEach { (id, label) ->
         TextButton(enabled = !busy, onClick = {
