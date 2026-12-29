@@ -59,6 +59,7 @@ internal suspend fun sandboxPickupPaymentMessage(context: Context, actor: String
   return when (response.optString("state")) {
     "ordered" -> "Test payment verified. Check pickup status for kitchen updates."
     "refund_required" -> "This test payment needs a sandbox refund. Keep your checkout reference."
+    "refund_processed" -> "Paystack confirmed the sandbox refund."
     else -> "Test payment not verified yet. Check again before starting another checkout."
   }
 }
