@@ -247,6 +247,28 @@ private fun PickupTrackingContent(close: () -> Unit) {
           message = ""
         })
       Text("Use the 36-character reference from your pickup request.")
+      if (com.example.BuildConfig.FOOD_SANDBOX_PAYMENT) {
+        TextButton(enabled = !busy && referencePattern.matches(reference), onClick = {
+          val actor = com.example.ui.model.SessionManager.session.value.personId ?: return@TextButton
+          val checkoutReference = reference
+          busy = true
+          proof = null
+          previous = null
+          report = null
+          message = "Checking test payment…"
+          scope.launch {
+            try {
+              message = sandboxPickupPaymentMessage(context, actor, checkoutReference)
+            } catch (cancel: CancellationException) {
+              throw cancel
+            } catch (_: Exception) {
+              message = "Couldn’t check test payment. Keep your checkout reference and try again."
+            } finally {
+              busy = false
+            }
+          }
+        }) { Text("Check test payment") }
+      }
       if (report != null && !busy) {
         TextButton(onClick = { category = ""; choosing = true }) { Text("Report an issue") }
       }

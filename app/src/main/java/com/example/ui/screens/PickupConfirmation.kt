@@ -53,6 +53,16 @@ internal suspend fun checkoutRequest(context: Context, actor: String, action: St
   return JSONObject(response)
 }
 
+internal suspend fun sandboxPickupPaymentMessage(context: Context, actor: String, reference: String): String {
+  val body = JSONObject().put("requestId", reference).toString()
+  val response = checkoutRequest(context, actor, "sandbox-payment-status", body)
+  return when (response.optString("state")) {
+    "ordered" -> "Test payment verified. Check pickup status for kitchen updates."
+    "refund_required" -> "This test payment needs a sandbox refund. Keep your checkout reference."
+    else -> "Test payment not verified yet. Check again before starting another checkout."
+  }
+}
+
 // Keep only the last reference per account. Never persist the signed review.
 internal fun referenceFile(context: Context, actor: String) =
   AtomicFile(File(context.noBackupFilesDir, "pickup-${UUID.nameUUIDFromBytes(actor.toByteArray())}"))
@@ -128,13 +138,7 @@ internal fun PickupConfirmation(actor: String, review: PickupReview, menu: Picku
         checking = true
         scope.launch {
           try {
-            val body = JSONObject().put("requestId", review.reference).toString()
-            val response = checkoutRequest(context, actor, "sandbox-payment-status", body)
-            result = when (response.optString("state")) {
-              "ordered" -> "Test payment verified. Track your pickup and wait for kitchen confirmation."
-              "refund_required" -> "This test payment needs a sandbox refund. Keep your checkout reference."
-              else -> "Test payment not verified yet. Check again before starting another checkout."
-            }
+            result = sandboxPickupPaymentMessage(context, actor, review.reference)
           } catch (cancel: CancellationException) {
             throw cancel
           } catch (_: Exception) {
