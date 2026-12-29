@@ -71,6 +71,9 @@ class ProfileScreenRobolectricTest {
   fun `refund requirement remains separate from pickup progress`() {
     val data = JSONObject().put("state", "unknown").put("refundRequired", true)
     assertEquals("This test payment needs a sandbox refund. Keep your checkout reference.", pickupMessage(data))
+    data.put("refundProcessed", true)
+    assertEquals("Paystack confirmed the sandbox refund.", pickupMessage(data))
+    data.remove("refundProcessed")
     data.put("state", "ordered").put("orderStatus", "collected")
     assertTrue(pickupMessage(data).startsWith("Collection confirmed."))
     assertTrue(pickupMessage(data).contains("needs a sandbox refund"))

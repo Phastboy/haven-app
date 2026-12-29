@@ -36,8 +36,10 @@ internal fun recentPickupChoices(data: JSONObject): List<Pair<String, String>> {
 }
 
 internal fun pickupMessage(data: JSONObject): String {
-  val refund = data.opt("refundRequired") == true
-  val refundMessage = "This test payment needs a sandbox refund. Keep your checkout reference."
+  val processed = data.opt("refundProcessed") == true
+  val refund = processed || data.opt("refundRequired") == true
+  val refundMessage = if (processed) "Paystack confirmed the sandbox refund."
+    else "This test payment needs a sandbox refund. Keep your checkout reference."
   if (refund && data.optString("state") == "unknown") return refundMessage
   val status = pickupStatusMessage(data) + reportSummary(data) + if (refund) "\n$refundMessage" else ""
   if (data.optString("state") != "ordered" ||
