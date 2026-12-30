@@ -206,7 +206,9 @@ private fun PickupTrackingContent(close: () -> Unit) {
                   .put("reportProof", consent).put("agree", true)
                 val (code, body) = HavenNetwork.shared.request("POST", "/api/v1/food/pickup/report", payload.toString(), token)
                 if (code == 200 && JSONObject(body).optString("category") == selected)
-                  "Report recorded. Refresh status to check merchant acknowledgement." else uncertain
+                  "Report recorded. Refresh status to check merchant acknowledgement."
+                else if (code == 400) "Refresh status to confirm your report again."
+                else uncertain
               }
             } catch (cancel: CancellationException) {
               throw cancel
@@ -251,6 +253,7 @@ private fun PickupTrackingContent(close: () -> Unit) {
                       if (collection) "Collection confirmed." else "Order cancelled."
                     } else uncertain
                   }
+                  400 -> if (collection) "Refresh status to confirm collection again." else "Refresh status to confirm cancellation again."
                   409 -> if (collection) "Check the pickup window and refresh status." else "The kitchen already accepted your order. Refresh status."
                   else -> uncertain
                 }
@@ -368,6 +371,7 @@ private fun PickupTrackingContent(close: () -> Unit) {
             when (code) {
               200 -> {
                 val data = JSONObject(body)
+                val status = pickupMessage(data)
                 if (com.example.BuildConfig.FOOD_ORDERING) {
                   val receipt = pickupCollectProof(data)
                   collecting = receipt != null
@@ -375,7 +379,6 @@ private fun PickupTrackingContent(close: () -> Unit) {
                 }
                 if (com.example.BuildConfig.FOOD_ORDERING && data.optString("state") == "ordered" &&
                   data.optString("orderStatus") == "collected") previous = data.optJSONObject("reorder")
-                val status = pickupMessage(data)
                 if (com.example.BuildConfig.FOOD_ORDERING && pickupReportOptions(data).isNotEmpty()) report = data
                 status
               }
