@@ -41,7 +41,8 @@ internal fun pickupMessage(data: JSONObject): String {
   val refundMessage = if (processed) "Paystack confirmed the sandbox refund."
     else "This test payment needs a sandbox refund. Keep your checkout reference."
   if (refund && data.optString("state") == "unknown") return refundMessage
-  val status = pickupStatusMessage(data) + reportSummary(data) + if (refund) "\n$refundMessage" else ""
+  val status = pickupStatusMessage(data) + reportSummary(data) + collectedSummary(data) +
+    if (refund) "\n$refundMessage" else ""
   if (data.optString("state") != "ordered" ||
     data.optString("orderStatus") !in setOf("pending", "accepted", "ready")) return status
   val pickup = data.optJSONObject("pickup") ?: return status
@@ -50,6 +51,32 @@ internal fun pickupMessage(data: JSONObject): String {
   val end = runCatching { java.time.Instant.parse(pickup.getString("end")) }.getOrNull() ?: return status
   if (place.isBlank() || start >= end) return status
   return "$status\nPickup at $place\n${pickupClock.format(start)} – ${pickupClock.format(end)} (Lagos time)"
+}
+
+private fun collectedSummary(data: JSONObject): String {
+  if (data.optString("state") != "ordered" || data.optString("orderStatus") != "collected") return ""
+  val summary = data.optJSONObject("summary") ?: return ""
+  if (summary.optString("currency") != "NGN") return ""
+  val collected = runCatching { java.time.Instant.parse(summary.getString("collectedAt")) }.getOrNull() ?: return ""
+  val lines = summary.optJSONArray("lines") ?: return ""
+  if (lines.length() !in 1..50) return ""
+  val total = summary.optLong("totalMinor")
+  if (total <= 0) return ""
+  var remaining = total
+  return buildString {
+    append("\nCollected ${pickupClock.format(collected)} (Lagos time)")
+    for (index in 0 until lines.length()) {
+      val line = lines.optJSONObject(index) ?: return ""
+      val quantity = line.optInt("quantity")
+      val amount = line.optLong("amountMinor")
+      val name = line.optString("name")
+      if (quantity !in 1..99 || amount <= 0 || amount > remaining || name.isBlank()) return ""
+      remaining -= amount
+      append("\n$quantity × $name · ${price(amount)}")
+    }
+    if (remaining != 0L) return ""
+    append("\nAgreed total ${price(total)}")
+  }
 }
 
 private val reportLabels = mapOf(
