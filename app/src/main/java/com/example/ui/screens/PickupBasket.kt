@@ -102,16 +102,22 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
   var total by remember { mutableStateOf<Long?>(null) }
   var busy by remember { mutableStateOf(true) }
   var failed by remember { mutableStateOf(false) }
+  var restoreFailed by remember { mutableStateOf(false) }
   fun load(current: PickupMenu?) {
     busy = true
     failed = false
+    restoreFailed = false
     total = null
     scope.launch {
       try {
         if (current == null) {
           val fresh = parsePickup(fetch(null))
-          counts = previous?.let { fresh.reorderCounts(it) } ?: emptyMap()
           menu = fresh
+          counts = if (previous == null) emptyMap() else {
+            val restored = runCatching { fresh.reorderCounts(previous) }.getOrNull()
+            restoreFailed = restored == null
+            restored.orEmpty()
+          }
         } else {
           val lines = JSONArray()
           counts.forEach { (id, count) ->
@@ -174,8 +180,8 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
   }, confirmButton = {
     Column {
       if (busy) Text("Checking availability…")
-      if (failed && previous != null) Text("Couldn’t restore the full basket. Check availability or choose items from the menu.")
-      else if (failed) Text("Couldn’t verify this menu. Reload to check current prices and stock.")
+      if (restoreFailed) Text("Couldn’t restore the full basket. Choose items from the current menu.")
+      if (failed) Text("Couldn’t verify this menu. Reload to check current prices and stock.")
       total?.let { Text("Pickup total · ${price(it)}") }
       if (failed) TextButton(onClick = { load(null) }) { Text("Reload menu") }
       else if (current != null) Button(enabled = !busy && counts.isNotEmpty(),
