@@ -60,6 +60,9 @@ class HavenNetwork(
     return baseUrl.trimEnd('/') + path
   }
 
+  internal fun pickupWebUrl(recovery: Boolean): String =
+    url(if (recovery) "/food/pickup/sandbox-guest" else "/food/pickup")
+
   suspend fun request(method: String, path: String, body: String? = null, bearer: String? = null): Pair<Int, String> {
     val response = client.request(url(path)) {
       this.method = HttpMethod.parse(method)

@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import androidx.core.net.toUri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -72,7 +75,10 @@ private suspend fun fetchPickup(body: String?): JSONObject {
   val (code, json) = HavenNetwork.shared.request(if (body == null) "GET" else "POST",
     "/api/v1/food/pickup/$action", body)
   require(code == 200)
-  return JSONObject(json).getJSONObject(action)
+  val envelope = JSONObject(json)
+  return envelope.getJSONObject(action).apply {
+    if (body == null) put("guestWebCheckout", envelope.opt("guestWebCheckout") == true)
+  }
 }
 
 internal fun PickupMenu.reorderCounts(previous: JSONObject): Map<String, Int> {
@@ -95,6 +101,17 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
   val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
   val actor = com.example.ui.model.SessionManager.session.collectAsState().value.personId
   val ordering = com.example.BuildConfig.FOOD_ORDERING && actor != null
+  var guestWebCheckout by remember { mutableStateOf(false) }
+  var browserUnavailable by remember { mutableStateOf(false) }
+  fun openGuestPickup(recovery: Boolean) {
+    browserUnavailable = try {
+      val url = HavenNetwork.shared.pickupWebUrl(recovery)
+      context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      false
+    } catch (_: ActivityNotFoundException) {
+      true
+    }
+  }
   var review by remember { mutableStateOf<PickupReview?>(null) }
   val scope = rememberCoroutineScope()
   var menu by remember { mutableStateOf<PickupMenu?>(null) }
@@ -111,7 +128,9 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
     scope.launch {
       try {
         if (current == null) {
-          val fresh = parsePickup(fetch(null))
+          val payload = fetch(null)
+          val fresh = parsePickup(payload)
+          guestWebCheckout = payload.opt("guestWebCheckout") == true
           menu = fresh
           counts = if (previous == null) emptyMap() else {
             val restored = runCatching { fresh.reorderCounts(previous) }.getOrNull()
@@ -158,7 +177,12 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
           if (previous != null) Text("Review current items, prices and pickup details before ordering again.")
           Text("Free pickup · ${current.place}")
           Text("${time.format(current.start)} – ${time.format(current.end)} (Lagos time)")
-          if (!ordering) Text("Estimate only. Ordering is not open yet.")
+          if (actor == null && guestWebCheckout) {
+            Text("Review your basket on Haven web before paying.")
+            TextButton(onClick = { openGuestPickup(false) }) { Text("Order on Haven web") }
+            TextButton(onClick = { openGuestPickup(true) }) { Text("Track with a guest recovery code") }
+            if (browserUnavailable) Text("No browser could open Haven.")
+          } else if (!ordering) Text("Estimate only. Ordering is not open yet.")
         }
         items(current.dishes, key = { it.id }) { dish ->
           val qty = counts[dish.id] ?: 0
