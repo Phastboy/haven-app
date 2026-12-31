@@ -157,6 +157,20 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
     }
   }
   LaunchedEffect(Unit) { load(null) }
+  var guestRecoveryEnabled by remember { mutableStateOf(false) }
+  LaunchedEffect(actor) {
+    guestRecoveryEnabled = false
+    if (actor == null) {
+      guestRecoveryEnabled = try {
+        val (status, body) = HavenNetwork.shared.request("GET", "/api/v1/food/pickup/guest-recovery")
+        status == 200 && JSONObject(body).opt("enabled") == true
+      } catch (cancel: CancellationException) {
+        throw cancel
+      } catch (_: Exception) {
+        false
+      }
+    }
+  }
   val current = menu
   val time = remember { DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH).withZone(ZoneId.of("Africa/Lagos")) }
   val checked = review
@@ -180,8 +194,6 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
           if (actor == null && guestWebCheckout) {
             Text("Review your basket on Haven web before paying.")
             TextButton(enabled = !busy && !failed, onClick = { openGuestPickup(false) }) { Text("Order on Haven web") }
-            TextButton(onClick = { openGuestPickup(true) }) { Text("Track with a guest recovery code") }
-            if (browserUnavailable) Text("No browser could open Haven.")
           } else if (!ordering) Text("Estimate only. Ordering is not open yet.")
         }
         items(current.dishes, key = { it.id }) { dish ->
@@ -203,6 +215,10 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
     }
   }, confirmButton = {
     Column {
+      if (actor == null && (guestRecoveryEnabled || guestWebCheckout)) {
+        TextButton(onClick = { openGuestPickup(true) }) { Text("Track with a guest recovery code") }
+      }
+      if (browserUnavailable) Text("No browser could open Haven.")
       if (busy) Text("Checking availability…")
       if (restoreFailed) Text("Couldn’t restore the full basket. Choose items from the current menu.")
       if (failed) Text("Couldn’t verify this menu. Reload to check current prices and stock.")
