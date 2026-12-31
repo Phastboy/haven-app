@@ -45,11 +45,16 @@ internal fun PickupMenu.checkedReview(data: JSONObject, counts: Map<String, Int>
   return PickupReview(id, proof, review(data.getJSONObject("quote"), counts))
 }
 
+private class PickupTermsChanged : IllegalStateException()
+
 internal suspend fun checkoutRequest(context: Context, actor: String, action: String, body: String): JSONObject {
   val token = requireNotNull(HavenAuthClient.shared(context).getValidAccessToken())
   check(SessionManager.session.value.personId == actor)
   val (status, response) = HavenNetwork.shared.request("POST", "/api/v1/food/pickup/$action", body, token)
-  check(status == 200 && SessionManager.session.value.personId == actor)
+  check(SessionManager.session.value.personId == actor)
+  if (action == "sandbox-start" && status == 409 && JSONObject(response).optString("state") == "review_required")
+    throw PickupTermsChanged()
+  check(status == 200)
   return JSONObject(response)
 }
 
@@ -83,12 +88,13 @@ private suspend fun retain(context: Context, actor: String, reference: String) =
 
 @Composable
 internal fun PickupConfirmation(actor: String, review: PickupReview, menu: PickupMenu,
-  counts: Map<String, Int>, window: String, edit: () -> Unit, close: () -> Unit) {
+  counts: Map<String, Int>, window: String, edit: () -> Unit, refreshMenu: () -> Unit, close: () -> Unit) {
   val context = LocalContext.current.applicationContext
   val scope = rememberCoroutineScope()
   var agreed by remember { mutableStateOf(false) }
   var started by remember { mutableStateOf(false) }
   val sandbox = com.example.BuildConfig.FOOD_SANDBOX_PAYMENT
+  var termsChanged by remember { mutableStateOf(false) }
   var checking by remember { mutableStateOf(false) }
   var result by remember { mutableStateOf<String?>(null) }
   val leave = if (started) close else edit
@@ -127,6 +133,9 @@ internal fun PickupConfirmation(actor: String, review: PickupReview, menu: Picku
                 check(review.matches(response))
                 result = "Order placed. Track your pickup and wait for kitchen confirmation."
               }
+            } catch (_: PickupTermsChanged) {
+              termsChanged = true
+              result = "Pickup terms or availability changed. Review the current menu before paying."
             } catch (cancel: CancellationException) {
               throw cancel
             } catch (_: Exception) {
@@ -135,6 +144,7 @@ internal fun PickupConfirmation(actor: String, review: PickupReview, menu: Picku
           }
         }
       }) { Text(if (sandbox) "Continue to test payment" else "Place pickup order") }
+      else if (termsChanged) Button(onClick = refreshMenu) { Text("Refresh pickup menu") }
       else if (sandbox && result != null) Button(enabled = !checking, onClick = {
         checking = true
         scope.launch {

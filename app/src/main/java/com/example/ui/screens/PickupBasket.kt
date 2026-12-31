@@ -137,7 +137,12 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
   val checked = review
   if (checked != null && current != null && actor != null) {
     PickupConfirmation(actor, checked, current, counts,
-      "${time.format(current.start)} – ${time.format(current.end)} (Lagos time)", { review = null }, close)
+      "${time.format(current.start)} – ${time.format(current.end)} (Lagos time)", edit = { review = null },
+      refreshMenu = {
+        review = null
+        menu = null
+        load(null)
+      }, close = close)
     return
   }
   AlertDialog(onDismissRequest = close, title = { Text("Pickup menu") }, text = {
