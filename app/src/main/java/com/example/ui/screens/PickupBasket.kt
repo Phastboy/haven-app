@@ -179,7 +179,7 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
           Text("${time.format(current.start)} – ${time.format(current.end)} (Lagos time)")
           if (actor == null && guestWebCheckout) {
             Text("Review your basket on Haven web before paying.")
-            TextButton(onClick = { openGuestPickup(false) }) { Text("Order on Haven web") }
+            TextButton(enabled = !busy && !failed, onClick = { openGuestPickup(false) }) { Text("Order on Haven web") }
             TextButton(onClick = { openGuestPickup(true) }) { Text("Track with a guest recovery code") }
             if (browserUnavailable) Text("No browser could open Haven.")
           } else if (!ordering) Text("Estimate only. Ordering is not open yet.")
