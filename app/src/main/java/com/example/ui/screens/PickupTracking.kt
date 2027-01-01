@@ -56,7 +56,9 @@ internal fun pickupMessage(data: JSONObject): String {
   return "$status\nPickup at $place\n${pickupClock.format(start)} – ${pickupClock.format(end)} (Lagos time)"
 }
 
-internal suspend fun pickupCollectionResult(lookup: suspend () -> Pair<Int, String>): Pair<String, JSONObject?> {
+internal data class PickupCollectionResult(val message: String, val reorder: JSONObject?, val report: JSONObject?)
+
+internal suspend fun pickupCollectionResult(lookup: suspend () -> Pair<Int, String>): PickupCollectionResult {
   val data = try {
     val (code, body) = lookup()
     if (code == 200) JSONObject(body) else null
@@ -66,8 +68,10 @@ internal suspend fun pickupCollectionResult(lookup: suspend () -> Pair<Int, Stri
     null
   }
   val receipt = data?.let(::collectedSummary).orEmpty()
-  val message = "Collection confirmed." + receipt.ifEmpty { "\nRefresh status to check for your pickup receipt." }
-  return message to data?.let(::collectedReorder)
+  val reports = data?.let(::reportSummary).orEmpty()
+  val message = "Collection confirmed." + receipt.ifEmpty { "\nRefresh status to check for your pickup receipt." } + reports
+  val report = data?.takeIf { it.optString("orderStatus") == "collected" && pickupReportOptions(it).isNotEmpty() }
+  return PickupCollectionResult(message, data?.let(::collectedReorder), report)
 }
 
 private fun collectedReorder(data: JSONObject): JSONObject? =
@@ -273,11 +277,12 @@ private fun PickupTrackingContent(close: () -> Unit, initialReference: String) {
                     val data = JSONObject(body)
                     if (data.optString("requestId") == reference && data.optString("orderStatus") == expected) {
                       if (collection) {
-                        val (confirmation, reorder) = pickupCollectionResult {
+                        val (confirmation, reorder, reportData) = pickupCollectionResult {
                           HavenNetwork.shared.request("POST", "/api/v1/food/pickup/attempt",
                             JSONObject().put("requestId", reference).toString(), token)
                         }
                         previous = reorder
+                        report = reportData
                         confirmation
                       } else "Order cancelled."
                     } else uncertain

@@ -40,9 +40,9 @@ class ProfileScreenRobolectricTest {
 
   @Test
   fun `collection shows the receipt and stays confirmed if tracking is unavailable`() = runBlocking {
-    val (receipt, reorder) = pickupCollectionResult {
+    val (receipt, reorder, report) = pickupCollectionResult {
       200 to """{
-        "state":"ordered","orderStatus":"collected",
+        "state":"ordered","orderStatus":"collected","reportProof":"test-proof",
         "reorder":{"branchId":"main","lines":[{"itemId":"tea","quantity":1}]},
         "summary":{"currency":"NGN","collectedAt":"2030-01-01T10:00:00Z","totalMinor":100,
           "lines":[{"name":"Tea","quantity":1,"amountMinor":100}]}
@@ -51,8 +51,10 @@ class ProfileScreenRobolectricTest {
     assertTrue(receipt.startsWith("Collection confirmed."))
     assertTrue(receipt.contains("1 × Tea"))
     assertEquals("main", reorder?.optString("branchId"))
-    val (fallback, unavailableReorder) = pickupCollectionResult { 503 to "" }
+    assertEquals("test-proof", report?.optString("reportProof"))
+    val (fallback, unavailableReorder, unavailableReport) = pickupCollectionResult { 503 to "" }
     assertEquals(null, unavailableReorder)
+    assertEquals(null, unavailableReport)
     assertEquals("Collection confirmed.\nRefresh status to check for your pickup receipt.",
       fallback)
   }
