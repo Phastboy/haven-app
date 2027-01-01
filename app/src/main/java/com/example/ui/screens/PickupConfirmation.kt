@@ -58,15 +58,19 @@ internal suspend fun checkoutRequest(context: Context, actor: String, action: St
   return JSONObject(response)
 }
 
-internal suspend fun sandboxPickupPaymentMessage(context: Context, actor: String, reference: String): String {
+internal data class SandboxPickupPayment(val ordered: Boolean, val message: String)
+
+internal suspend fun sandboxPickupPayment(context: Context, actor: String, reference: String): SandboxPickupPayment {
   val body = JSONObject().put("requestId", reference).toString()
   val response = checkoutRequest(context, actor, "sandbox-payment-status", body)
-  return when (response.optString("state")) {
+  val state = response.optString("state")
+  val message = when (state) {
     "ordered" -> "Test payment verified. Check pickup status for kitchen updates."
     "refund_required" -> "This test payment needs a sandbox refund. Keep your checkout reference."
     "refund_processed" -> "Paystack confirmed the sandbox refund."
     else -> "Test payment not verified yet. Check again before starting another checkout."
   }
+  return SandboxPickupPayment(ordered = state == "ordered", message = message)
 }
 
 // Keep only the last reference per account. Never persist the signed review.
@@ -97,6 +101,12 @@ internal fun PickupConfirmation(actor: String, review: PickupReview, menu: Picku
   var termsChanged by remember { mutableStateOf(false) }
   var checking by remember { mutableStateOf(false) }
   var result by remember { mutableStateOf<String?>(null) }
+  var trackable by remember { mutableStateOf(false) }
+  var tracking by remember { mutableStateOf(false) }
+  if (tracking) {
+    PickupTracking(close = close, initialReference = review.reference)
+    return
+  }
   val leave = if (started) close else edit
   AlertDialog(onDismissRequest = { if (!started || result != null) leave() },
     title = { Text(if (started) "Pickup request" else "Review pickup") },
@@ -145,11 +155,14 @@ internal fun PickupConfirmation(actor: String, review: PickupReview, menu: Picku
         }
       }) { Text(if (sandbox) "Continue to test payment" else "Place pickup order") }
       else if (termsChanged) Button(onClick = refreshMenu) { Text("Refresh pickup menu") }
+      else if (trackable) Button(onClick = { tracking = true }) { Text("Track this pickup") }
       else if (sandbox && result != null) Button(enabled = !checking, onClick = {
         checking = true
         scope.launch {
           try {
-            result = sandboxPickupPaymentMessage(context, actor, review.reference)
+            val payment = sandboxPickupPayment(context, actor, review.reference)
+            result = payment.message
+            trackable = payment.ordered
           } catch (cancel: CancellationException) {
             throw cancel
           } catch (_: Exception) {

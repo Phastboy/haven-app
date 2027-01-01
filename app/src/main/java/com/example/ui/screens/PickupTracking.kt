@@ -143,19 +143,19 @@ internal fun pickupCollectProof(data: JSONObject): String? =
   }
 
 @Composable
-internal fun PickupTracking(close: () -> Unit) {
+internal fun PickupTracking(initialReference: String = "", close: () -> Unit) {
   val session by com.example.ui.model.SessionManager.session.collectAsState()
-  key(session.personId) { PickupTrackingContent(close) }
+  key(session.personId) { PickupTrackingContent(close, initialReference) }
 }
 
 @Composable
-private fun PickupTrackingContent(close: () -> Unit) {
+private fun PickupTrackingContent(close: () -> Unit, initialReference: String) {
   val context = LocalContext.current.applicationContext
   var choices by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
   var history by remember { mutableStateOf("") }
   var loading by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
-  var reference by remember { mutableStateOf("") }
+  var reference by remember(initialReference) { mutableStateOf(initialReference) }
   LaunchedEffect(Unit) {
     val actor = com.example.ui.model.SessionManager.session.value.personId ?: return@LaunchedEffect
     val saved = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -293,7 +293,7 @@ private fun PickupTrackingContent(close: () -> Unit) {
           message = "Checking test payment…"
           scope.launch {
             try {
-              message = sandboxPickupPaymentMessage(context, actor, checkoutReference)
+              message = sandboxPickupPayment(context, actor, checkoutReference).message
             } catch (cancel: CancellationException) {
               throw cancel
             } catch (_: Exception) {
