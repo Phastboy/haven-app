@@ -641,7 +641,13 @@ fun OffersScreen(
               com.example.ui.model.OfferEditorViewModel.factory(context.applicationContext, currentDestination.id, session.personId)
             }
           )
+          val fulfilmentRepository = remember(session.personId) {
+            com.example.data.HavenOfferEditorRepository(
+              HavenAuthClient.shared(context), context.applicationContext, session.personId
+            )
+          }
           NativeOfferEditorScreen(editor, editing = currentDestination.id != null,
+            fulfilment = currentDestination.id?.let { it to fulfilmentRepository },
             onBack = { navStack = navStack.dropLast(1) },
             onSaved = { slug ->
               myOffersRetry++
