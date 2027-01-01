@@ -106,10 +106,13 @@ class ProfileScreenRobolectricTest {
     assertTrue(pickupCollectProof(order.put("collectProof", proof)) == null)
     assertEquals(proof, pickupCollectProof(order.put("orderStatus", "ready")))
     assertTrue(pickupCancelProof(order) == null)
-    assertTrue(pickupMessage(order.put("orderStatus", "ready")).startsWith("Ready for pickup"))
+    assertTrue(pickupMessage(order.put("orderStatus", "ready")).contains("Pickup details are unavailable"))
     order.put("pickup", JSONObject().put("place", "Gate A")
       .put("start", "2030-01-01T23:30:00Z").put("end", "2030-01-02T00:30:00Z"))
     assertTrue(pickupMessage(order).contains("Gate A\n2 Jan 2030, 00:30 – 2 Jan 2030, 01:30 (Lagos time)"))
+    assertTrue(!pickupMessage(order).contains("Pickup details are unavailable"))
+    order.getJSONObject("pickup").put("end", "invalid")
+    assertTrue(pickupMessage(order).contains("Pickup details are unavailable"))
     assertEquals("Order cancelled.", pickupMessage(order.put("orderStatus", "cancelled")))
   }
 

@@ -45,11 +45,14 @@ internal fun pickupMessage(data: JSONObject): String {
     if (refund) "\n$refundMessage" else ""
   if (data.optString("state") != "ordered" ||
     data.optString("orderStatus") !in setOf("pending", "accepted", "ready")) return status
-  val pickup = data.optJSONObject("pickup") ?: return status
-  val place = pickup.opt("place") as? String ?: return status
-  val start = runCatching { java.time.Instant.parse(pickup.getString("start")) }.getOrNull() ?: return status
-  val end = runCatching { java.time.Instant.parse(pickup.getString("end")) }.getOrNull() ?: return status
-  if (place.isBlank() || start >= end) return status
+  val missingDetails = if (data.optString("orderStatus") == "ready")
+    "$status\nPickup details are unavailable. Refresh or check with the seller before travelling."
+    else status
+  val pickup = data.optJSONObject("pickup") ?: return missingDetails
+  val place = pickup.opt("place") as? String ?: return missingDetails
+  val start = runCatching { java.time.Instant.parse(pickup.getString("start")) }.getOrNull() ?: return missingDetails
+  val end = runCatching { java.time.Instant.parse(pickup.getString("end")) }.getOrNull() ?: return missingDetails
+  if (place.isBlank() || start >= end) return missingDetails
   return "$status\nPickup at $place\n${pickupClock.format(start)} – ${pickupClock.format(end)} (Lagos time)"
 }
 
@@ -110,7 +113,7 @@ private fun pickupStatusMessage(data: JSONObject): String = when (data.getString
   "ordered" -> when (data.getString("orderStatus")) {
     "pending" -> "Order placed. Waiting for the kitchen."
     "accepted" -> "Order accepted. Wait for the kitchen to mark it ready."
-    "ready" -> "Ready for pickup. Collect at the agreed place during your pickup window."
+    "ready" -> "Ready for pickup."
     "collected" -> "Collection confirmed."
     "cancelled" -> "Order cancelled."
     "expired" -> "Order expired."
