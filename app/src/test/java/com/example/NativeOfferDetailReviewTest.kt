@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.example.data.OfferDetail
+import com.example.data.readFulfilmentMethods
+import org.json.JSONObject
 import com.example.ui.screens.NativeOfferDetailScreen
 import com.example.ui.screens.requestedSavedState
 import com.example.ui.theme.HavenTheme
@@ -43,6 +45,20 @@ class NativeOfferDetailReviewTest {
       NativeOfferDetailScreen(paid.copy(priceDisplay = "Free"), false, null, false, {}, {}, {}, {}, {}, {})
     } }
     rule.onNodeWithText("Free").assertExists()
+  }
+
+  @Test fun `detail shows confirmed methods and tolerates older and newer responses`() {
+    assertTrue(readFulfilmentMethods(JSONObject()).isEmpty())
+    val methods = readFulfilmentMethods(JSONObject(
+      """{"fulfilment_methods":["pickup","courier","seller_delivery","pickup"]}"""
+    ))
+    assertEquals(listOf("Pickup", "Seller delivery"), methods)
+    rule.setContent { HavenTheme {
+      NativeOfferDetailScreen(paid.copy(fulfilmentMethods = methods), false, null, false, {}, {}, {}, {}, {}, {})
+    } }
+    rule.onNodeWithText("Fulfilment options").performScrollTo().assertExists()
+    rule.onNodeWithText("Pickup").assertExists()
+    rule.onNodeWithText("Seller delivery").assertExists()
   }
 
   private fun checkBack(loading: Boolean) {

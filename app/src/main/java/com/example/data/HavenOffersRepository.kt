@@ -28,8 +28,20 @@ data class FeedOffer(
 data class OfferDetail(
   val id: String, val slug: String, val title: String, val description: String,
   val category: String, val priceDisplay: String, val makerName: String,
-  val makerHandle: String, val images: List<String>, val location: String?, val isSaved: Boolean
+  val makerHandle: String, val images: List<String>, val location: String?, val isSaved: Boolean,
+  val fulfilmentMethods: List<String> = emptyList()
 )
+
+internal fun readFulfilmentMethods(json: JSONObject): List<String> {
+  val methods = json.optJSONArray("fulfilment_methods") ?: return emptyList()
+  return (0 until methods.length()).mapNotNull { index ->
+    when (methods.opt(index)) {
+      "pickup" -> "Pickup"
+      "seller_delivery" -> "Seller delivery"
+      else -> null
+    }
+  }.distinct()
+}
 
 class HavenOfferDetailRepository(private val auth: HavenAuthClient) {
   suspend fun load(slug: String, authenticated: Boolean = true): OfferDetail = withContext(Dispatchers.IO) {
@@ -47,7 +59,8 @@ class HavenOfferDetailRepository(private val auth: HavenAuthClient) {
       makerHandle = json.getString("maker_handle"),
       images = List(images.length()) { images.getString(it) },
       location = if (json.isNull("location")) null else json.getString("location"),
-      isSaved = json.getBoolean("is_saved")
+      isSaved = json.getBoolean("is_saved"),
+      fulfilmentMethods = readFulfilmentMethods(json)
     )
   }
 
