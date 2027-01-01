@@ -22,6 +22,26 @@ class OfferEditorValidationTest {
     assertEquals(existing, recovered.first())
     assertEquals(listOf(pending), OfferEditorViewModel.reconcileUploadedImages(listOf(pending), emptyList()))
   }
+  @Test fun restoredR2UploadsKeepDraftOrderAcrossStorageLayouts() {
+    val first = EditorImage(url = "content://first")
+    val second = EditorImage(url = "content://second")
+    val legacy = EditorImage(id = "a", url = "https://cdn/offers/o/${first.uploadId}/t_detail.webp")
+    val nested = EditorImage(id = "b", url = "https://cdn/offers/o/attempt/${second.uploadId}/t_detail.webp?version=1")
+    val remote = listOf(nested, legacy)
+    assertEquals(listOf(legacy, nested), OfferEditorViewModel.reconcileUploadedImages(listOf(first, second), remote))
+    assertEquals(nested, OfferEditorViewModel.confirmedUpload(second, remote, setOf("a", "b")))
+  }
+
+  @Test fun uploadIdentityRequiresAnExactPathSegment() {
+    val pending = EditorImage(url = "content://pending")
+    val key = pending.uploadId
+    val unrelated = listOf("other?next=/$key", "prefix-$key/t_detail.webp", "$key/other/t_detail.webp",
+      "other%2F$key", "other#/$key").mapIndexed { index, path -> EditorImage(id = "$index", url = "https://cdn/$path") }
+    assertEquals(listOf(pending), OfferEditorViewModel.reconcileUploadedImages(listOf(pending), unrelated))
+    assertNull(OfferEditorViewModel.confirmedUpload(pending, unrelated, emptySet()))
+    assertEquals(unrelated.first(), OfferEditorViewModel.confirmedUpload(pending, unrelated.take(1), emptySet()))
+  }
+
   @Test fun existingPrivateOffersCanSaveWithoutBeingPublished() {
     assertNull(OfferEditorViewModel.validate(valid().copy(images = emptyList(), allowPrivateSave = true)))
     assertNotNull(OfferEditorViewModel.validate(valid().copy(images = emptyList(), allowPrivateSave = false)))
