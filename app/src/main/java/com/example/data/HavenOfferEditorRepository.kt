@@ -24,6 +24,22 @@ data class OfferFormOptions(
   val recentPlaces: List<OfferPlace>, val defaultPlaceToken: String
 )
 
+data class OfferFulfilment(val revision: String?, val options: JSONObject?) {
+  fun toPayload(): JSONObject = JSONObject()
+    .put("revision", revision ?: JSONObject.NULL)
+    .put("options", options ?: JSONObject.NULL)
+
+  companion object {
+    fun fromPayload(value: JSONObject): OfferFulfilment {
+      require(value.has("revision") && value.has("options"))
+      val revision = if (value.isNull("revision")) null else value.getString("revision")
+      val options = if (value.isNull("options")) null else value.getJSONObject("options")
+      require((revision == null) == (options == null))
+      return OfferFulfilment(revision, options)
+    }
+  }
+}
+
 /** Offer editing boundary shared by the screen and state-transition tests. */
 interface OfferEditorRepository {
   suspend fun options(): OfferFormOptions
@@ -53,6 +69,19 @@ class HavenOfferEditorRepository(private val auth: HavenAuthClient, private val 
   override suspend fun save(id: String?, input: JSONObject): EditableOffer = withContext(Dispatchers.IO) {
     parse(JSONObject(auth.authenticatedMutation("POST", if (id == null) "/api/v1/me/offer-management" else path(id), input, expectedPersonId = ownerPersonId)))
   }
+  suspend fun loadFulfilment(id: String): OfferFulfilment = withContext(Dispatchers.IO) {
+    val response = auth.authenticatedGet(path(id) + "/fulfilment", expectedPersonId = ownerPersonId)
+    OfferFulfilment.fromPayload(JSONObject(response))
+  }
+
+  suspend fun saveFulfilment(id: String, draft: OfferFulfilment): String? = withContext(Dispatchers.IO) {
+    val response = JSONObject(auth.authenticatedMutation(
+      "PUT", path(id) + "/fulfilment", draft.toPayload(), expectedPersonId = ownerPersonId
+    ))
+    require(response.has("revision"))
+    if (response.isNull("revision")) null else response.getString("revision")
+  }
+
   override suspend fun search(query: String): List<OfferPlace> = withContext(Dispatchers.IO) {
     places(JSONObject(auth.authenticatedMutation("POST", "/api/v1/me/offer-places/search", JSONObject().put("query", query), expectedPersonId = ownerPersonId)).getJSONArray("items"))
   }

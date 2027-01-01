@@ -323,7 +323,7 @@ class HavenAuthClient(
   }
 
   private suspend fun authenticatedMutationLocked(method: String, path: String, body: JSONObject? = null, expectedPersonId: String? = SessionManager.session.value.personId ?: "<restore-session>"): String {
-    require(method == "POST" || method == "DELETE" || method == "PATCH")
+    require(method == "POST" || method == "DELETE" || method == "PATCH" || method == "PUT")
     if (accessToken == null && !restoreLocked()) throw IOException("Sign in to continue.")
     val expectedOwner = if (expectedPersonId == "<restore-session>") SessionManager.session.value.personId else expectedPersonId
     check(expectedOwner != null && SessionManager.session.value.personId == expectedOwner) { "Account changed" }

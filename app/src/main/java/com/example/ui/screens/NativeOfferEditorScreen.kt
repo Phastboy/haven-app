@@ -27,14 +27,20 @@ import com.example.ui.components.HavenTopBarContainer
 import com.example.ui.components.OfferLocationSection
 import com.example.ui.components.OfferPhotosSection
 import com.example.ui.components.havenBottomSafePadding
+import com.example.data.HavenOfferEditorRepository
 import com.example.ui.model.OfferEditorState
 import com.example.ui.model.OfferEditorViewModel
 import com.example.ui.theme.HavenColors
 import com.example.ui.theme.InterFontFamily
 
 @Composable
-fun NativeOfferEditorScreen(model: OfferEditorViewModel, editing: Boolean, onBack: () -> Unit, onSaved: (String?) -> Unit) {
+fun NativeOfferEditorScreen(model: OfferEditorViewModel, editing: Boolean, onBack: () -> Unit, onSaved: (String?) -> Unit,
+  fulfilment: Pair<String, HavenOfferEditorRepository>? = null) {
   val state by model.state.collectAsState()
+  var editingFulfilment by remember(fulfilment) { mutableStateOf(false) }
+  if (editingFulfilment && fulfilment != null) {
+    SellerFulfilmentDialog(fulfilment.first, fulfilment.second, state.place?.label) { editingFulfilment = false }
+  }
   var confirmLeave by remember { mutableStateOf(false) }
   var locationPending by remember { mutableStateOf(false) }
   var photoPending by remember { mutableStateOf(false) }
@@ -86,6 +92,9 @@ fun NativeOfferEditorScreen(model: OfferEditorViewModel, editing: Boolean, onBac
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
           EditorField("Price (minor units)", state.price, "For NGN, enter kobo: ₦1,500 = 150000. Enter 0 for free.", !state.busy, numeric = true) { value -> model.change { it.copy(price = value) } }
           EditorChoice("Currency", state.options!!.currencies.map { it to it }, state.currency, !state.busy) { value -> model.change { it.copy(currency = value) } }
+        }
+        if (fulfilment != null) TextButton(onClick = { editingFulfilment = true }, enabled = !state.busy) {
+          Text("Edit fulfilment options")
         }
         OfferLocationSection(
           editorKey = model, state = state,

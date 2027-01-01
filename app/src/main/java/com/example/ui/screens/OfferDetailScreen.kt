@@ -101,7 +101,8 @@ fun OfferDetailScreen(
   modifier: Modifier = Modifier,
   onOpenProvider: (() -> Unit)? = null,
   formattedPrice: String? = null,
-  saving: Boolean = false
+  saving: Boolean = false,
+  fulfilmentMethods: List<String> = emptyList()
 ) {
   val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
   var authIntent by remember { mutableStateOf<DetailAuthIntent?>(null) }
@@ -168,6 +169,13 @@ fun OfferDetailScreen(
 
           OfferDescription(description = offer.description)
 
+          if (fulfilmentMethods.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+              SectionHeading(text = "Fulfilment options")
+              fulfilmentMethods.forEach { Text(it) }
+              Text("Message the seller to agree on handoff details.")
+            }
+          }
           OfferLocation(location = offer.location)
         }
       }
@@ -266,7 +274,8 @@ fun NativeOfferDetailScreen(
     onSignInRequested = onSignInRequested, modifier = modifier,
     onOpenProvider = { onOpenProvider(offer.makerHandle) },
     formattedPrice = offer.priceDisplay,
-    saving = saving
+    saving = saving,
+    fulfilmentMethods = offer.fulfilmentMethods
   )
 }
 
