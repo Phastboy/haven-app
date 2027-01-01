@@ -56,6 +56,19 @@ internal fun pickupMessage(data: JSONObject): String {
   return "$status\nPickup at $place\n${pickupClock.format(start)} – ${pickupClock.format(end)} (Lagos time)"
 }
 
+internal suspend fun pickupCollectionMessage(lookup: suspend () -> Pair<Int, String>): String {
+  val receipt = try {
+    val (code, body) = lookup()
+    if (code == 200) collectedSummary(JSONObject(body)) else ""
+  } catch (cancel: CancellationException) {
+    throw cancel
+  } catch (_: Exception) {
+    ""
+  }
+  return "Collection confirmed." +
+    receipt.ifEmpty { "\nRefresh status to check for your pickup receipt." }
+}
+
 private fun collectedSummary(data: JSONObject): String {
   if (data.optString("state") != "ordered" || data.optString("orderStatus") != "collected") return ""
   val summary = data.optJSONObject("summary") ?: return ""
@@ -253,7 +266,10 @@ private fun PickupTrackingContent(close: () -> Unit, initialReference: String) {
                   200 -> {
                     val data = JSONObject(body)
                     if (data.optString("requestId") == reference && data.optString("orderStatus") == expected) {
-                      if (collection) "Collection confirmed." else "Order cancelled."
+                      if (collection) pickupCollectionMessage {
+                        HavenNetwork.shared.request("POST", "/api/v1/food/pickup/attempt",
+                          JSONObject().put("requestId", reference).toString(), token)
+                      } else "Order cancelled."
                     } else uncertain
                   }
                   400 -> if (collection) "Refresh status to confirm collection again." else "Refresh status to confirm cancellation again."

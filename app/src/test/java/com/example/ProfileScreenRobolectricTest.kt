@@ -5,6 +5,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
 import com.example.ui.screens.pickupMessage
+import com.example.ui.screens.pickupCollectionMessage
+import kotlinx.coroutines.runBlocking
 import com.example.ui.screens.recentPickupChoices
 import com.example.ui.screens.pickupReportOptions
 import com.example.ui.screens.reorderCounts
@@ -35,6 +37,21 @@ class ProfileScreenRobolectricTest {
 
   @get:Rule
   val composeTestRule = createComposeRule()
+
+  @Test
+  fun `collection shows the receipt and stays confirmed if tracking is unavailable`() = runBlocking {
+    val receipt = pickupCollectionMessage {
+      200 to """{
+        "state":"ordered","orderStatus":"collected",
+        "summary":{"currency":"NGN","collectedAt":"2030-01-01T10:00:00Z","totalMinor":100,
+          "lines":[{"name":"Tea","quantity":1,"amountMinor":100}]}
+      }"""
+    }
+    assertTrue(receipt.startsWith("Collection confirmed."))
+    assertTrue(receipt.contains("1 × Tea"))
+    assertEquals("Collection confirmed.\nRefresh status to check for your pickup receipt.",
+      pickupCollectionMessage { 503 to "" })
+  }
 
   @Test
   fun `pickup requires unchanged terms and matching basket arithmetic`() {
