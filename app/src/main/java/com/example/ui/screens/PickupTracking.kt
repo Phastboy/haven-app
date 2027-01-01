@@ -56,18 +56,24 @@ internal fun pickupMessage(data: JSONObject): String {
   return "$status\nPickup at $place\n${pickupClock.format(start)} – ${pickupClock.format(end)} (Lagos time)"
 }
 
-internal suspend fun pickupCollectionMessage(lookup: suspend () -> Pair<Int, String>): String {
-  val receipt = try {
+internal suspend fun pickupCollectionResult(lookup: suspend () -> Pair<Int, String>): Pair<String, JSONObject?> {
+  val data = try {
     val (code, body) = lookup()
-    if (code == 200) collectedSummary(JSONObject(body)) else ""
+    if (code == 200) JSONObject(body) else null
   } catch (cancel: CancellationException) {
     throw cancel
   } catch (_: Exception) {
-    ""
+    null
   }
-  return "Collection confirmed." +
-    receipt.ifEmpty { "\nRefresh status to check for your pickup receipt." }
+  val receipt = data?.let(::collectedSummary).orEmpty()
+  val message = "Collection confirmed." + receipt.ifEmpty { "\nRefresh status to check for your pickup receipt." }
+  return message to data?.let(::collectedReorder)
 }
+
+private fun collectedReorder(data: JSONObject): JSONObject? =
+  data.optJSONObject("reorder").takeIf {
+    data.optString("state") == "ordered" && data.optString("orderStatus") == "collected"
+  }
 
 private fun collectedSummary(data: JSONObject): String {
   if (data.optString("state") != "ordered" || data.optString("orderStatus") != "collected") return ""
@@ -266,9 +272,13 @@ private fun PickupTrackingContent(close: () -> Unit, initialReference: String) {
                   200 -> {
                     val data = JSONObject(body)
                     if (data.optString("requestId") == reference && data.optString("orderStatus") == expected) {
-                      if (collection) pickupCollectionMessage {
-                        HavenNetwork.shared.request("POST", "/api/v1/food/pickup/attempt",
-                          JSONObject().put("requestId", reference).toString(), token)
+                      if (collection) {
+                        val (confirmation, reorder) = pickupCollectionResult {
+                          HavenNetwork.shared.request("POST", "/api/v1/food/pickup/attempt",
+                            JSONObject().put("requestId", reference).toString(), token)
+                        }
+                        previous = reorder
+                        confirmation
                       } else "Order cancelled."
                     } else uncertain
                   }
@@ -396,8 +406,7 @@ private fun PickupTrackingContent(close: () -> Unit, initialReference: String) {
                   collecting = receipt != null
                   proof = receipt ?: pickupCancelProof(data)
                 }
-                if (com.example.BuildConfig.FOOD_ORDERING && data.optString("state") == "ordered" &&
-                  data.optString("orderStatus") == "collected") previous = data.optJSONObject("reorder")
+                if (com.example.BuildConfig.FOOD_ORDERING) previous = collectedReorder(data)
                 if (com.example.BuildConfig.FOOD_ORDERING && pickupReportOptions(data).isNotEmpty()) report = data
                 status
               }

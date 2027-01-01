@@ -5,7 +5,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
 import com.example.ui.screens.pickupMessage
-import com.example.ui.screens.pickupCollectionMessage
+import com.example.ui.screens.pickupCollectionResult
 import kotlinx.coroutines.runBlocking
 import com.example.ui.screens.recentPickupChoices
 import com.example.ui.screens.pickupReportOptions
@@ -40,17 +40,21 @@ class ProfileScreenRobolectricTest {
 
   @Test
   fun `collection shows the receipt and stays confirmed if tracking is unavailable`() = runBlocking {
-    val receipt = pickupCollectionMessage {
+    val (receipt, reorder) = pickupCollectionResult {
       200 to """{
         "state":"ordered","orderStatus":"collected",
+        "reorder":{"branchId":"main","lines":[{"itemId":"tea","quantity":1}]},
         "summary":{"currency":"NGN","collectedAt":"2030-01-01T10:00:00Z","totalMinor":100,
           "lines":[{"name":"Tea","quantity":1,"amountMinor":100}]}
       }"""
     }
     assertTrue(receipt.startsWith("Collection confirmed."))
     assertTrue(receipt.contains("1 × Tea"))
+    assertEquals("main", reorder?.optString("branchId"))
+    val (fallback, unavailableReorder) = pickupCollectionResult { 503 to "" }
+    assertEquals(null, unavailableReorder)
     assertEquals("Collection confirmed.\nRefresh status to check for your pickup receipt.",
-      pickupCollectionMessage { 503 to "" })
+      fallback)
   }
 
   @Test
