@@ -5,6 +5,10 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalUriHandler
+import com.example.auth.HavenAuthClient
+import com.example.data.messaging.transport.isPublicListingPath
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -521,6 +525,25 @@ private fun NativeMessageBubble(
                 fontSize = 12.sp,
                 color = if (isMe) HavenColors.TextOnDark else HavenColors.TextPrimary
               )
+              val path = message.sharedListingPath
+              if (path != null && path.isPublicListingPath()) {
+                val handler = LocalUriHandler.current
+                var failed by remember(path) { mutableStateOf(false) }
+                TextButton(onClick = {
+                  failed = try {
+                    handler.openUri("https://${HavenAuthClient.HOST}$path")
+                    false
+                  } catch (_: Exception) {
+                    true
+                  }
+                }) {
+                  Text(
+                    if (path.contains("/departures/")) "Open departure" else "Open listing",
+                    color = if (isMe) HavenColors.TextOnDark else HavenColors.Primary
+                  )
+                }
+                if (failed) Text("Could not open this link. Try again.", color = if (isMe) HavenColors.TextOnDark else HavenColors.TextPrimary)
+              }
               if (!message.attachedOfferPrice.isNullOrBlank()) {
                 Text(
                   text = message.attachedOfferPrice,

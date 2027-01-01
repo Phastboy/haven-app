@@ -38,6 +38,7 @@ data class MessageEntity(
   val errorMessage: String? = null,
   val retryCount: Int = 0,
   val attachedOfferSlug: String? = null,
+  val sharedListingPath: String? = null,
   val attachedOfferTitle: String? = null,
   val attachedOfferPrice: String? = null,
   val attachedOfferImageResId: Int? = null

@@ -45,6 +45,7 @@ data class RemoteMessageDto(
   val timestampIso: String,
   val timestampMillis: Long,
   val attachedOfferSlug: String? = null,
+  val sharedListingPath: String? = null,
   val attachedOfferTitle: String? = null,
   val attachedOfferPrice: String? = null
 )
