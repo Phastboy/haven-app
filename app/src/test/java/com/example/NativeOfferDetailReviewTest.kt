@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.example.data.OfferDetail
+import com.example.data.OfferFulfilment
 import com.example.data.readFulfilmentMethods
 import org.json.JSONObject
 import com.example.ui.screens.NativeOfferDetailScreen
@@ -59,6 +60,19 @@ class NativeOfferDetailReviewTest {
     rule.onNodeWithText("Fulfilment options").performScrollTo().assertExists()
     rule.onNodeWithText("Pickup").assertExists()
     rule.onNodeWithText("Seller delivery").assertExists()
+  }
+
+  @Test fun `seller fulfilment preserves explicit clearing and expected revision`() {
+    val legacy = OfferFulfilment.fromPayload(JSONObject("""{"revision":null,"options":null}"""))
+    assertTrue(legacy.toPayload().has("revision"))
+    assertTrue(legacy.toPayload().isNull("revision"))
+    val saved = OfferFulfilment.fromPayload(JSONObject(
+      """{"revision":"current","options":{"pickup":{"place":"Gate A","timing":"Mornings"},"delivery":null}}"""
+    ))
+    val clear = saved.copy(options = null).toPayload()
+    assertEquals("current", clear.getString("revision"))
+    assertTrue(clear.has("options"))
+    assertTrue(clear.isNull("options"))
   }
 
   private fun checkBack(loading: Boolean) {
