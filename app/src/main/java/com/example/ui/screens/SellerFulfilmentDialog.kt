@@ -2,11 +2,18 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.auth.HavenAuthClient
 import com.example.data.HavenOfferEditorRepository
@@ -67,27 +74,44 @@ internal fun SellerFulfilmentDialog(
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (busy) LinearProgressIndicator()
-        if (message.isNotEmpty()) Text(message)
+        if (message.isNotEmpty()) Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         if (snapshot != null) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(pickup, { pickup = it }, enabled = !busy)
-            Text("Offer pickup")
+          Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+              value = pickup, enabled = !busy, role = Role.Checkbox, onValueChange = { pickup = it }
+            ),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Checkbox(pickup, onCheckedChange = null, enabled = !busy)
+            Text("Offer pickup", Modifier.padding(start = 8.dp))
           }
           if (pickup) {
             OutlinedTextField(place, { place = it }, enabled = !busy, label = { Text("Confirmed pickup place") })
             OutlinedTextField(pickupTiming, { pickupTiming = it }, enabled = !busy, label = { Text("Pickup timing") })
           }
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(delivery, { delivery = it }, enabled = !busy)
-            Text("Offer seller delivery")
+          Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+              value = delivery, enabled = !busy, role = Role.Checkbox, onValueChange = { delivery = it }
+            ),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Checkbox(delivery, onCheckedChange = null, enabled = !busy)
+            Text("Offer seller delivery", Modifier.padding(start = 8.dp))
           }
           if (delivery) {
             OutlinedTextField(coverage, { coverage = it }, enabled = !busy, label = { Text("Delivery coverage") })
             OutlinedTextField(deliveryTiming, { deliveryTiming = it }, enabled = !busy, label = { Text("Delivery timing") })
-            listOf("free" to "Free", "flat" to "Flat fee", "negotiated" to "Negotiated").forEach { (value, label) ->
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(policy == value, { policy = value }, enabled = !busy)
-                Text(label)
+            Column(Modifier.selectableGroup()) {
+              listOf("free" to "Free", "flat" to "Flat fee", "negotiated" to "Negotiated").forEach { (value, label) ->
+                Row(
+                  Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                    selected = policy == value, enabled = !busy, role = Role.RadioButton, onClick = { policy = value }
+                  ),
+                  verticalAlignment = Alignment.CenterVertically
+                ) {
+                  RadioButton(policy == value, onClick = null, enabled = !busy)
+                  Text(label, Modifier.padding(start = 8.dp))
+                }
               }
             }
             if (policy == "flat") {
