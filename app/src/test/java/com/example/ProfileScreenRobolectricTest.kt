@@ -6,6 +6,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
 import com.example.ui.screens.PickupBasket
+import com.example.ui.screens.NearbyFoodDialog
+import com.example.ui.screens.parseFoodDiscovery
+import androidx.compose.runtime.mutableStateOf
 import com.example.ui.screens.pickupMenuSearchTerm
 import com.example.ui.screens.pickupMessage
 import com.example.ui.screens.pickupCollectionResult
@@ -63,6 +66,34 @@ class ProfileScreenRobolectricTest {
     composeTestRule.onNodeWithText("Free pickup · Market Gate").assertExists()
     composeTestRule.onNodeWithText("1 Jan, 11:00 – 1 Jan, 13:00 (Lagos time)").assertExists()
     composeTestRule.onNodeWithTag("add_water").assertDoesNotExist()
+  }
+
+  @Test
+  fun `nearby food sends the selected reference and turning it off hides distance`() {
+    val reference = mutableStateOf("chosen-market")
+    var selected = false
+    var seenReference: String? = null
+    val results = parseFoodDiscovery("""{"dishes":[{
+      "name":"Smoky jollof rice","priceMinor":275000,"area":"Market area","distanceMeters":1100,
+      "start":"2030-01-01T10:00:00Z","end":"2030-01-01T12:00:00Z","menuAvailable":true
+    }]}""")
+    composeTestRule.setContent { HavenTheme {
+      NearbyFoodDialog("jollof near me", reference.value, "Market", close = {},
+        chooseLocation = { selected = true }, turnOff = { reference.value = "off" }, openMenu = {},
+        fetch = { query, near ->
+          assertEquals("jollof near me", query)
+          seenReference = near
+          if (near == "off") results.map { it.copy(distanceMeters = null) } else results
+        })
+    } }
+    composeTestRule.onNodeWithText("Smoky jollof rice · ₦2750.00").assertExists()
+    composeTestRule.onNodeWithText("Market area · About 1.1 km").assertExists()
+    composeTestRule.onNodeWithText("Change location").performClick()
+    composeTestRule.runOnIdle { assertTrue(selected) }
+    composeTestRule.onNodeWithText("Turn off proximity").performClick()
+    composeTestRule.onNodeWithText("Market area").assertExists()
+    composeTestRule.onNodeWithText("Market area · About 1.1 km").assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals("off", seenReference) }
   }
 
   @Test

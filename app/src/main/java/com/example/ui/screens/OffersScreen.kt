@@ -810,11 +810,24 @@ fun OffersScreen(
       when (tab) {
         RootTab.OFFERS -> Column(Modifier.fillMaxSize()) {
           if (com.example.BuildConfig.FOOD_PICKUP && (!session.isAuthenticated || state.query.search.isNotBlank())) {
-            var guestPickup by remember { mutableStateOf(false) }
-            TextButton(onClick = { guestPickup = true }, modifier = Modifier.testTag("guest_food_pickup")) {
+            var foodSearch by remember { mutableStateOf(false) }
+            var pickupMenu by remember { mutableStateOf<String?>(null) }
+            TextButton(onClick = {
+              if (state.query.search.isBlank()) pickupMenu = "" else foodSearch = true
+            }, modifier = Modifier.testTag("guest_food_pickup")) {
               Text(if (state.query.search.isBlank()) "Food pickup" else "Search food pickup")
             }
-            if (guestPickup) PickupBasket(close = { guestPickup = false }, search = state.query.search)
+            if (foodSearch) NearbyFoodDialog(
+              query = state.query.search, near = state.query.near, label = state.activeReference?.label,
+              close = { foodSearch = false }, chooseLocation = {
+                foodSearch = false
+                navStack = navStack + OffersDestination.ReferenceLocation
+              }, turnOff = { viewModel.turnOffProximity() }, openMenu = { dish ->
+                foodSearch = false
+                pickupMenu = dish
+              }
+            )
+            pickupMenu?.let { search -> PickupBasket(close = { pickupMenu = null }, search = search) }
           }
           HavenTopBarContainer(backgroundColor = HavenColors.Canvas) {
       val isFeedDisabled = (browserError ?: state.error) != null && state.items.isEmpty()
