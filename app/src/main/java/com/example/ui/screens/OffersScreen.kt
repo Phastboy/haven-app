@@ -209,6 +209,7 @@ fun OffersScreen(
   }
   var navStack by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = navigationSaver) { mutableStateOf<List<OffersDestination>>(emptyList()) }
   val currentDestination = navStack.lastOrNull()
+  var foodSearchOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
   val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(
     initialFirstVisibleItemIndex = viewModel.scrollIndex,
     initialFirstVisibleItemScrollOffset = viewModel.scrollOffset
@@ -810,20 +811,18 @@ fun OffersScreen(
       when (tab) {
         RootTab.OFFERS -> Column(Modifier.fillMaxSize()) {
           if (com.example.BuildConfig.FOOD_PICKUP && (!session.isAuthenticated || state.query.search.isNotBlank())) {
-            var foodSearch by remember { mutableStateOf(false) }
             var pickupMenu by remember { mutableStateOf<String?>(null) }
             TextButton(onClick = {
-              if (state.query.search.isBlank()) pickupMenu = "" else foodSearch = true
+              if (state.query.search.isBlank()) pickupMenu = "" else foodSearchOpen = true
             }, modifier = Modifier.testTag("guest_food_pickup")) {
               Text(if (state.query.search.isBlank()) "Food pickup" else "Search food pickup")
             }
-            if (foodSearch) NearbyFoodDialog(
+            if (foodSearchOpen && state.query.search.isNotBlank()) NearbyFoodDialog(
               query = state.query.search, near = state.query.near, label = state.activeReference?.label,
-              close = { foodSearch = false }, chooseLocation = {
-                foodSearch = false
+              close = { foodSearchOpen = false }, chooseLocation = {
                 navStack = navStack + OffersDestination.ReferenceLocation
               }, turnOff = { viewModel.turnOffProximity() }, openMenu = { dish ->
-                foodSearch = false
+                foodSearchOpen = false
                 pickupMenu = dish
               }
             )
