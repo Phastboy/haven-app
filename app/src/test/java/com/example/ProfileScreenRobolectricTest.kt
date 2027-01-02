@@ -2,8 +2,11 @@ package com.example
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
+import com.example.ui.screens.PickupBasket
+import com.example.ui.screens.pickupMenuSearchTerm
 import com.example.ui.screens.pickupMessage
 import com.example.ui.screens.pickupCollectionResult
 import kotlinx.coroutines.runBlocking
@@ -37,6 +40,30 @@ class ProfileScreenRobolectricTest {
 
   @get:Rule
   val composeTestRule = createComposeRule()
+
+  @Test
+  fun `food menu search recognizes location intent without putting it in the dish name`() {
+    assertEquals("jollof", pickupMenuSearchTerm(" jollof near me "))
+    assertEquals("jollof rice", pickupMenuSearchTerm("jollof rice"))
+  }
+
+  @Test
+  fun `jollof search shows matching dish price and the branch pickup window`() {
+    val menu = JSONObject("""{
+      "branchId":"main","currency":"NGN",
+      "fulfilment":{"method":"pickup","responsible":"buyer","feeMinor":0,"place":"Market Gate",
+        "start":"2030-01-01T10:00:00Z","end":"2099-01-01T12:00:00Z"},
+      "items":[{"itemId":"rice","name":"Smoky jollof rice","priceMinor":275000},
+        {"itemId":"water","name":"Bottled water","priceMinor":5000}]
+    }""")
+    composeTestRule.setContent { HavenTheme {
+      PickupBasket(close = {}, search = "jollof near me", fetch = { menu })
+    } }
+    composeTestRule.onNodeWithText("Smoky jollof rice · ₦2750.00").assertExists()
+    composeTestRule.onNodeWithText("Free pickup · Market Gate").assertExists()
+    composeTestRule.onNodeWithText("1 Jan, 11:00 – 1 Jan, 13:00 (Lagos time)").assertExists()
+    composeTestRule.onNodeWithTag("add_water").assertDoesNotExist()
+  }
 
   @Test
   fun `collection shows the receipt and stays confirmed if tracking is unavailable`() = runBlocking {

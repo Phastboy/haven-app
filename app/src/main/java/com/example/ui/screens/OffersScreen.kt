@@ -809,12 +809,12 @@ fun OffersScreen(
     ) { tab ->
       when (tab) {
         RootTab.OFFERS -> Column(Modifier.fillMaxSize()) {
-          if (com.example.BuildConfig.FOOD_PICKUP && !session.isAuthenticated) {
+          if (com.example.BuildConfig.FOOD_PICKUP && (!session.isAuthenticated || state.query.search.isNotBlank())) {
             var guestPickup by remember { mutableStateOf(false) }
             TextButton(onClick = { guestPickup = true }, modifier = Modifier.testTag("guest_food_pickup")) {
-              Text("Food pickup")
+              Text(if (state.query.search.isBlank()) "Food pickup" else "Search food pickup")
             }
-            if (guestPickup) PickupBasket(close = { guestPickup = false })
+            if (guestPickup) PickupBasket(close = { guestPickup = false }, search = state.query.search)
           }
           HavenTopBarContainer(backgroundColor = HavenColors.Canvas) {
       val isFeedDisabled = (browserError ?: state.error) != null && state.items.isEmpty()

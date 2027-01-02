@@ -96,8 +96,11 @@ internal fun PickupMenu.reorderCounts(previous: JSONObject): Map<String, Int> {
   }
 }
 
+internal fun pickupMenuSearchTerm(query: String): String =
+  query.trim().replace(Regex("\\s+near\\s+me$", RegexOption.IGNORE_CASE), "").trim()
+
 @Composable
-internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch: suspend (String?) -> JSONObject = ::fetchPickup) {
+internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, search: String = "", fetch: suspend (String?) -> JSONObject = ::fetchPickup) {
   val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
   val actor = com.example.ui.model.SessionManager.session.collectAsState().value.personId
   val ordering = com.example.BuildConfig.FOOD_ORDERING && actor != null
@@ -172,6 +175,8 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
     }
   }
   val current = menu
+  var menuSearch by remember(search) { mutableStateOf(search) }
+  val term = pickupMenuSearchTerm(menuSearch)
   val time = remember { DateTimeFormatter.ofPattern("d MMM, HH:mm", Locale.ENGLISH).withZone(ZoneId.of("Africa/Lagos")) }
   val checked = review
   if (checked != null && current != null && actor != null) {
@@ -189,6 +194,8 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
       if (current != null) {
         item {
           if (previous != null) Text("Review current items, prices and pickup details before ordering again.")
+          OutlinedTextField(menuSearch, { menuSearch = it }, label = { Text("Search available dishes") }, singleLine = true)
+          Text("Available at the configured pickup branch. Check the location before ordering.")
           Text("Free pickup · ${current.place}")
           Text("${time.format(current.start)} – ${time.format(current.end)} (Lagos time)")
           if (actor == null && guestWebCheckout) {
@@ -196,7 +203,9 @@ internal fun PickupBasket(close: () -> Unit, previous: JSONObject? = null, fetch
             TextButton(enabled = !busy && !failed, onClick = { openGuestPickup(false) }) { Text("Order on Haven web") }
           } else if (!ordering) Text("Estimate only. Ordering is not open yet.")
         }
-        items(current.dishes, key = { it.id }) { dish ->
+        val matches = current.dishes.filter { it.name.contains(term, ignoreCase = true) }
+        if (matches.isEmpty()) item { Text("No available dishes match this search.") }
+        items(matches, key = { it.id }) { dish ->
           val qty = counts[dish.id] ?: 0
           Text("${dish.name} · ${price(dish.price)}")
           Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
