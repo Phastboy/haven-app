@@ -70,7 +70,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/prepare-gradle.sh
       - name: Build, test, and lint
-        run: '"$GRADLE_COMMAND" --no-daemon --continue :app:assembleDebug :app:testDebugUnitTest :app:lintDebug :app:lintRelease'
+        run: '"$GRADLE_COMMAND" --no-daemon --continue :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug :app:lintRelease'
       - name: Verify Kotlin CIO runtime dependencies
         run: |
           "$GRADLE_COMMAND" --no-daemon :app:dependencies --configuration releaseRuntimeClasspath > runtime-dependencies.txt
