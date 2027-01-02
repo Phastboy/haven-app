@@ -134,6 +134,12 @@ jobs:
             apk-provenance.txt
             apk-sha256.txt
           if-no-files-found: error
+      - name: Upload Android instrumentation APK
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: haven-android-debug-test-apk
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
       - name: Verify release identity and provenance
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         run: |
