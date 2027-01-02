@@ -2,8 +2,14 @@ package com.example
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.example.ui.screens.PickupPanel
+import com.example.ui.screens.PickupBasket
+import com.example.ui.screens.NearbyFoodDialog
+import com.example.ui.screens.parseFoodDiscovery
+import androidx.compose.runtime.mutableStateOf
+import com.example.ui.screens.pickupMenuSearchTerm
 import com.example.ui.screens.pickupMessage
 import com.example.ui.screens.pickupCollectionResult
 import kotlinx.coroutines.runBlocking
@@ -37,6 +43,60 @@ class ProfileScreenRobolectricTest {
 
   @get:Rule
   val composeTestRule = createComposeRule()
+
+  @Test
+  fun `food menu search recognizes location intent without putting it in the dish name`() {
+    assertEquals("jollof", pickupMenuSearchTerm(" jollof near me "))
+    assertEquals("jollof rice", pickupMenuSearchTerm("jollof rice"))
+  }
+
+  @Test
+  fun `jollof search shows matching dish price and the branch pickup window`() {
+    val menu = JSONObject("""{
+      "branchId":"main","currency":"NGN",
+      "fulfilment":{"method":"pickup","responsible":"buyer","feeMinor":0,"place":"Market Gate",
+        "start":"2030-01-01T10:00:00Z","end":"2099-01-01T12:00:00Z"},
+      "items":[{"itemId":"rice","name":"Smoky jollof rice","priceMinor":275000},
+        {"itemId":"water","name":"Bottled water","priceMinor":5000}]
+    }""")
+    composeTestRule.setContent { HavenTheme {
+      PickupBasket(close = {}, search = "jollof near me", fetch = { menu })
+    } }
+    composeTestRule.onNodeWithText("Smoky jollof rice · ₦2750.00").assertExists()
+    composeTestRule.onNodeWithText("Free pickup · Market Gate").assertExists()
+    composeTestRule.onNodeWithText("1 Jan, 11:00 – 1 Jan, 13:00 (Lagos time)").assertExists()
+    composeTestRule.onNodeWithTag("add_water").assertDoesNotExist()
+  }
+
+  @Test
+  fun `nearby food sends the selected reference and turning it off hides distance`() {
+    val reference = mutableStateOf("chosen-market")
+    var selected = false
+    var seenReference: String? = null
+    val results = parseFoodDiscovery("""{"dishes":[{
+      "name":"Smoky jollof rice","priceMinor":275000,"area":"Market area","distanceMeters":1100,
+      "start":"2030-01-01T10:00:00Z","end":"2030-01-01T12:00:00Z","menuAvailable":false
+    }]}""")
+    composeTestRule.setContent { HavenTheme {
+      NearbyFoodDialog("jollof near me", reference.value, "Market", close = {},
+        chooseLocation = { selected = true }, turnOff = { reference.value = "off" }, openMenu = {},
+        fetch = { query, near ->
+          assertEquals("jollof near me", query)
+          seenReference = near
+          if (near == "off") results.map { it.copy(distanceMeters = null) } else results
+        })
+    } }
+    composeTestRule.onNodeWithText("Smoky jollof rice · ₦2750.00").assertExists()
+    composeTestRule.onNodeWithText("Market area · About 1.1 km").assertExists()
+    composeTestRule.onNodeWithText("Haven checkout is unavailable at this branch.").assertExists()
+    composeTestRule.onNodeWithText("Open pickup menu").assertDoesNotExist()
+    composeTestRule.onNodeWithText("Change location").performClick()
+    composeTestRule.runOnIdle { assertTrue(selected) }
+    composeTestRule.onNodeWithText("Turn off proximity").performClick()
+    composeTestRule.onNodeWithText("Market area").assertExists()
+    composeTestRule.onNodeWithText("Market area · About 1.1 km").assertDoesNotExist()
+    composeTestRule.runOnIdle { assertEquals("off", seenReference) }
+  }
 
   @Test
   fun `collection shows the receipt and stays confirmed if tracking is unavailable`() = runBlocking {
