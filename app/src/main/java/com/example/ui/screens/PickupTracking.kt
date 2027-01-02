@@ -35,14 +35,15 @@ internal fun recentPickupChoices(data: JSONObject): List<Pair<String, String>> {
   }
 }
 
-internal fun pickupMessage(data: JSONObject): String {
+internal fun pickupMessage(data: JSONObject, now: java.time.Instant = java.time.Instant.now()): String {
   val processed = data.opt("refundProcessed") == true
   val refund = processed || data.opt("refundRequired") == true
   val refundMessage = if (processed) "Paystack confirmed the sandbox refund."
     else "This test payment needs a sandbox refund. Keep your checkout reference."
   if (refund && data.optString("state") == "unknown") return refundMessage
-  val status = pickupStatusMessage(data) + reportSummary(data) + collectedSummary(data) +
-    if (refund) "\n$refundMessage" else ""
+  val statusMessage = pickupStatusMessage(data)
+  val statusDetails = reportSummary(data) + collectedSummary(data) + if (refund) "\n$refundMessage" else ""
+  val status = statusMessage + statusDetails
   if (data.optString("state") != "ordered" ||
     data.optString("orderStatus") !in setOf("pending", "accepted", "ready")) return status
   val missingDetails = if (data.optString("orderStatus") == "ready")
@@ -53,7 +54,10 @@ internal fun pickupMessage(data: JSONObject): String {
   val start = runCatching { java.time.Instant.parse(pickup.getString("start")) }.getOrNull() ?: return missingDetails
   val end = runCatching { java.time.Instant.parse(pickup.getString("end")) }.getOrNull() ?: return missingDetails
   if (place.isBlank() || start >= end) return missingDetails
-  return "$status\nPickup at $place\n${pickupClock.format(start)} – ${pickupClock.format(end)} (Lagos time)"
+  val pickupStatus = if (data.optString("orderStatus") == "ready" && start > now)
+    "Your order is ready. Wait until your pickup window opens to collect it."
+    else statusMessage
+  return "$pickupStatus$statusDetails\nPickup at $place\n${pickupClock.format(start)} – ${pickupClock.format(end)} (Lagos time)"
 }
 
 internal data class PickupCollectionResult(val message: String, val reorder: JSONObject?, val report: JSONObject?)
