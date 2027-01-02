@@ -2,6 +2,20 @@ package com.example
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import com.example.ui.screens.PickupPanel
+import com.example.ui.screens.pickupMessage
+import com.example.ui.screens.pickupCollectionResult
+import kotlinx.coroutines.runBlocking
+import com.example.ui.screens.recentPickupChoices
+import com.example.ui.screens.pickupReportOptions
+import com.example.ui.screens.reorderCounts
+import com.example.ui.screens.pickupCancelProof
+import com.example.ui.screens.pickupCollectProof
+import com.example.ui.screens.parsePickup
+import com.example.ui.screens.checkedReview
+import com.example.ui.screens.review
+import org.json.JSONObject
 import com.example.ui.components.OfferCardSkeleton
 import com.example.ui.components.OffersGridSkeleton
 import com.example.ui.model.SessionManager
@@ -23,6 +37,129 @@ class ProfileScreenRobolectricTest {
 
   @get:Rule
   val composeTestRule = createComposeRule()
+
+  @Test
+  fun `collection shows the receipt and stays confirmed if tracking is unavailable`() = runBlocking {
+    val (receipt, reorder, report) = pickupCollectionResult {
+      200 to """{
+        "state":"ordered","orderStatus":"collected","reportProof":"test-proof",
+        "reorder":{"branchId":"main","lines":[{"itemId":"tea","quantity":1}]},
+        "summary":{"currency":"NGN","collectedAt":"2030-01-01T10:00:00Z","totalMinor":100,
+          "lines":[{"name":"Tea","quantity":1,"amountMinor":100}]}
+      }"""
+    }
+    assertTrue(receipt.startsWith("Collection confirmed."))
+    assertTrue(receipt.contains("1 × Tea"))
+    assertEquals("main", reorder?.optString("branchId"))
+    assertEquals("test-proof", report?.optString("reportProof"))
+    val (fallback, unavailableReorder, unavailableReport) = pickupCollectionResult { 503 to "" }
+    assertEquals(null, unavailableReorder)
+    assertEquals(null, unavailableReport)
+    assertEquals("Collection confirmed.\nRefresh status to check for your pickup receipt.",
+      fallback)
+  }
+
+  @Test
+  fun `pickup requires unchanged terms and matching basket arithmetic`() {
+    val data = JSONObject("""{
+      "branchId":"main","currency":"NGN",
+      "fulfilment":{"method":"pickup","responsible":"buyer","feeMinor":0,"place":"Gate A",
+        "start":"2030-01-01T10:00:00Z","end":"2099-01-01T11:00:00Z"},
+      "items":[{"itemId":"a","name":"Rice","priceMinor":12505}],
+      "lines":[{"itemId":"a","name":"Rice","quantity":2,"unitMinor":12505,"amountMinor":25010}],
+      "totalMinor":25010
+    }""")
+    val menu = parsePickup(data)
+    val basket = mapOf("a" to 2)
+    assertEquals(basket, menu.reorderCounts(data))
+    assertTrue(runCatching { menu.copy(branch = "other").reorderCounts(data) }.isFailure)
+    assertTrue(runCatching { menu.copy(dishes = emptyList()).reorderCounts(data) }.isFailure)
+    assertEquals(25010L, menu.review(data, basket))
+    val id = java.util.UUID.randomUUID().toString()
+    val reviewed = menu.checkedReview(JSONObject().put("requestId", id).put("review", "proof").put("quote", data), basket)
+    val confirmation = JSONObject(reviewed.confirmation())
+    assertTrue(confirmation.getBoolean("agree"))
+    assertEquals("proof", confirmation.getString("review"))
+    assertEquals(2, confirmation.length())
+    val response = JSONObject().put("state", "ordered").put("requestId", id)
+    assertTrue(reviewed.matches(response))
+    assertFalse(reviewed.matches(response.put("requestId", "other")))
+    assertTrue(runCatching { menu.review(data, mapOf("a" to 1)) }.isFailure)
+    assertTrue(runCatching { menu.review(data.put("totalMinor", 1), basket) }.isFailure)
+    data.put("totalMinor", 25010).getJSONObject("fulfilment").put("place", "Gate B")
+    assertTrue(runCatching { menu.review(data, basket) }.isFailure)
+  }
+
+  @Test
+  fun `refund requirement remains separate from pickup progress`() {
+    val data = JSONObject().put("state", "unknown").put("refundRequired", true)
+    assertEquals("This test payment needs a sandbox refund. Keep your checkout reference.", pickupMessage(data))
+    data.put("refundProcessed", true)
+    assertEquals("Paystack confirmed the sandbox refund.", pickupMessage(data))
+    data.remove("refundProcessed")
+    data.put("state", "ordered").put("orderStatus", "collected")
+    assertTrue(pickupMessage(data).startsWith("Collection confirmed."))
+    assertTrue(pickupMessage(data).contains("needs a sandbox refund"))
+    data.put("refundRequired", "true")
+    assertEquals("Collection confirmed.", pickupMessage(data))
+  }
+
+  @Test
+  fun `recent pickups preserve references and display Lagos time across midnight`() {
+    val id = "11111111-1111-4111-8111-111111111111"
+    val row = JSONObject().put("requestId", id).put("orderedAt", "2030-01-01T23:30:00.000Z")
+    val data = JSONObject().put("orders", org.json.JSONArray().put(row))
+    assertEquals(listOf(id to "2 Jan 2030, 00:30 · 11111111"), recentPickupChoices(data))
+    row.put("requestId", "invalid")
+    assertTrue(runCatching { recentPickupChoices(data) }.isFailure)
+  }
+
+  @Test
+  fun `tracking opens natively and never treats placement alone as readiness`() {
+    composeTestRule.setContent { HavenTheme { PickupPanel {} } }
+    composeTestRule.onNodeWithTag("pickup_track").performClick()
+    composeTestRule.onNodeWithTag("pickup_reference").assertExists()
+    val order = JSONObject().put("state", "ordered")
+    assertTrue(runCatching { pickupMessage(order) }.isFailure)
+    val proof = "1700000000000." + "a".repeat(43)
+    order.put("orderStatus", "pending")
+    assertTrue(pickupCancelProof(order) == null)
+    assertEquals(proof, pickupCancelProof(order.put("cancelProof", proof)))
+    assertTrue(pickupCancelProof(order.put("orderStatus", "accepted")) == null)
+    assertTrue(pickupCollectProof(order.put("collectProof", proof)) == null)
+    assertEquals(proof, pickupCollectProof(order.put("orderStatus", "ready")))
+    assertTrue(pickupCancelProof(order) == null)
+    assertTrue(pickupMessage(order.put("orderStatus", "ready")).contains("Pickup details are unavailable"))
+    order.put("pickup", JSONObject().put("place", "Gate A")
+      .put("start", "2030-01-01T23:30:00Z").put("end", "2030-01-02T00:30:00Z"))
+    assertTrue(pickupMessage(order).contains("Gate A\n2 Jan 2030, 00:30 – 2 Jan 2030, 01:30 (Lagos time)"))
+    assertTrue(!pickupMessage(order).contains("Pickup details are unavailable"))
+    val before = java.time.Instant.parse("2030-01-01T23:29:59Z")
+    val opens = java.time.Instant.parse("2030-01-01T23:30:00Z")
+    assertTrue(pickupMessage(order, before).startsWith("Your order is ready. Wait until your pickup window opens"))
+    assertTrue(pickupMessage(order, opens).startsWith("Ready for pickup."))
+    order.getJSONObject("pickup").put("end", "invalid")
+    assertTrue(pickupMessage(order).contains("Pickup details are unavailable"))
+    assertEquals("Order cancelled.", pickupMessage(order.put("orderStatus", "cancelled")))
+  }
+
+  @Test
+  fun `pickup reports distinguish receipt from resolution without trusting arbitrary labels`() {
+    val report = JSONObject().put("category", "missing_item").put("acknowledged", false)
+    val data = JSONObject().put("state", "ordered").put("orderStatus", "collected")
+      .put("reports", org.json.JSONArray().put(report))
+    assertTrue(pickupMessage(data).contains("Missing item report — awaiting merchant acknowledgement"))
+    assertTrue(pickupReportOptions(data).isEmpty())
+    data.put("reportProof", "test")
+    assertTrue("missing_item" !in pickupReportOptions(data))
+    assertTrue("quality" in pickupReportOptions(data))
+    report.put("acknowledged", true)
+    assertTrue(pickupMessage(data).contains("acknowledged by merchant"))
+    report.put("acknowledged", "true")
+    assertEquals("Collection confirmed.", pickupMessage(data))
+    report.put("category", "private").put("acknowledged", true)
+    assertEquals("Collection confirmed.", pickupMessage(data))
+  }
 
   @Test
   fun `session manager handles sign in and display name formatting`() {
