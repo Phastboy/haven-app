@@ -75,7 +75,7 @@ class ProfileScreenRobolectricTest {
     var seenReference: String? = null
     val results = parseFoodDiscovery("""{"dishes":[{
       "name":"Smoky jollof rice","priceMinor":275000,"area":"Market area","distanceMeters":1100,
-      "start":"2030-01-01T10:00:00Z","end":"2030-01-01T12:00:00Z","menuAvailable":true
+      "start":"2030-01-01T10:00:00Z","end":"2030-01-01T12:00:00Z","menuAvailable":false
     }]}""")
     composeTestRule.setContent { HavenTheme {
       NearbyFoodDialog("jollof near me", reference.value, "Market", close = {},
@@ -88,6 +88,8 @@ class ProfileScreenRobolectricTest {
     } }
     composeTestRule.onNodeWithText("Smoky jollof rice · ₦2750.00").assertExists()
     composeTestRule.onNodeWithText("Market area · About 1.1 km").assertExists()
+    composeTestRule.onNodeWithText("Haven checkout is unavailable at this branch.").assertExists()
+    composeTestRule.onNodeWithText("Open pickup menu").assertDoesNotExist()
     composeTestRule.onNodeWithText("Change location").performClick()
     composeTestRule.runOnIdle { assertTrue(selected) }
     composeTestRule.onNodeWithText("Turn off proximity").performClick()

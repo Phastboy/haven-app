@@ -83,7 +83,11 @@ internal fun NearbyFoodDialog(
             }.orEmpty()
             Text(dish.area + distance)
             Text("Pickup ${clock.format(dish.start)} – ${clock.format(dish.end)} (Lagos time)")
-            if (dish.menuAvailable) TextButton(onClick = { openMenu(dish.name) }) { Text("Open pickup menu") }
+            if (dish.menuAvailable) {
+              TextButton(onClick = { openMenu(dish.name) }) { Text("Open pickup menu") }
+            } else {
+              Text("Haven checkout is unavailable at this branch.")
+            }
           }
         }
       }
